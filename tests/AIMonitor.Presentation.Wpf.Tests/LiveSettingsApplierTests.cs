@@ -283,6 +283,32 @@ public sealed class LiveSettingsApplierTests
     }
 
     [Fact]
+    public async Task Apply_Widget_PagesChange_CallsWidget()
+    {
+        // R-025: switching between service pages and quota pages reaches the widget without a restart.
+        await using var coordinator = new LatestRefreshCoordinator(new RefreshProvidersUseCase([]));
+        var store = new BlockingSettingsStore(new AppSettings());
+        using var session = new SettingsSession(store, new AppSettings());
+        var mainViewModel = new MainWindowViewModel(coordinator, session);
+        var widgetVm = new WidgetViewModel([new ProviderTabViewModel("claude", "Claude")]);
+        var applier = new LiveSettingsApplier(
+            widgetViewModel: widgetVm,
+            mainViewModel: mainViewModel,
+            createTray: () => new FakeTrayHost(),
+            setRefreshInterval: _ => { },
+            isAnyWindowVisible: () => false,
+            showDashboard: () => { });
+
+        applier.Apply(new AppSettings());
+        Assert.False(widgetVm.PagesByQuota);
+
+        applier.Apply(new AppSettings { WidgetPages = AppSettings.WidgetPagesByQuota });
+
+        Assert.Equal(2, widgetVm.ApplySettingsCallCount);
+        Assert.True(widgetVm.PagesByQuota);
+    }
+
+    [Fact]
     public async Task Apply_InvokesRefreshIntervalCallbackWithConfiguredSeconds()
     {
         await using var coordinator = new LatestRefreshCoordinator(new RefreshProvidersUseCase([]));

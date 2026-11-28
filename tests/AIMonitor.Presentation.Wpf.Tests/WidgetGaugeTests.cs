@@ -65,6 +65,36 @@ public sealed class WidgetGaugeTests
     }
 
     [Fact]
+    public void Pick_PrefersTheWindowNamedExactlyLikeThePage_ElseTheFirstOfItsKind()
+    {
+        var fable = Window("Weekly", "Fable only");
+        var all = Window("Weekly", "All models");
+        var session = Window("Session", "5-hour window");
+        Assert.Same(all, WidgetGauges.Pick([session, fable, all], QuotaPage.Weekly));
+
+        var gemini = Window("Gemini Models · Weekly", "Weekly window");
+        var other = Window("Claude and GPT models · Weekly", "Weekly window");
+        Assert.Same(gemini, WidgetGauges.Pick([gemini, other], QuotaPage.Weekly));
+
+        Assert.Null(WidgetGauges.Pick([session], QuotaPage.Weekly));
+    }
+
+    [Fact]
+    public void PagesOf_ListsThePagesInDisplayOrder_AndFallsBackToSession()
+    {
+        Assert.Equal([QuotaPage.Session, QuotaPage.Weekly, QuotaPage.Other],
+            WidgetGauges.PagesOf([Window("Monthly", "Credits"), Window("Weekly", ""), Window("Session", "")]));
+        Assert.Equal([QuotaPage.Session], WidgetGauges.PagesOf([]));
+    }
+
+    [Theory]
+    [InlineData("openai", "OpenAI / Codex", "Codex")]
+    [InlineData("agy", "Gemini / AGY", "Antigravity")]
+    [InlineData("claude", "Claude", "Claude")]
+    public void ShortName_MatchesTheDisplay(string id, string displayName, string expected) =>
+        Assert.Equal(expected, WidgetGauges.ShortName(id, displayName));
+
+    [Fact]
     public void WindowLength_IsFiveHoursOrSevenDays_AndUnknownOtherwise()
     {
         Assert.Equal(TimeSpan.FromHours(5), WidgetGauges.LengthOf(QuotaPage.Session));

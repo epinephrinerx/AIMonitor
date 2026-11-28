@@ -240,7 +240,11 @@ public partial class WidgetWindow : Window
         menu.Items.Add(MenuEntry("Refresh now", vm.Refresh));
         menu.Items.Add(new Separator());
 
-        if (vm.Providers.Count > 1)
+        if (vm.PagesByQuota)
+        {
+            menu.Items.Add(BuildPageMenu(vm));
+        }
+        else if (vm.Providers.Count > 1)
         {
             var show = new MenuItem { Header = "Show" };
             var all = new MenuItem { Header = "All services (rotate)", IsCheckable = true, IsChecked = vm.IsRotatingAll };
@@ -285,6 +289,39 @@ public partial class WidgetWindow : Window
         menu.Items.Add(new Separator());
         menu.Items.Add(MenuEntry("Quit", vm.Quit));
         menu.IsOpen = true;
+    }
+
+    /// <summary>R-025: paging by quota, Show lists the pages (Session, Weekly, Other) instead of the services.</summary>
+    private MenuItem BuildPageMenu(WidgetViewModel vm)
+    {
+        var show = new MenuItem { Header = "Show" };
+        var all = new MenuItem { Header = "All pages (rotate)", IsCheckable = true, IsChecked = vm.IsRotatingAll };
+        all.Click += (_, _) =>
+        {
+            vm.ShowAllProviders();
+            Persist(session => WidgetPreferenceRecorder.SetRotationAsync(session, true));
+        };
+        show.Items.Add(all);
+        show.Items.Add(new Separator());
+
+        var showing = vm.CurrentPage;
+        foreach (var page in vm.Pages)
+        {
+            var entry = new MenuItem
+            {
+                Header = WidgetGauges.PageTitle(page),
+                IsCheckable = true,
+                IsChecked = !vm.IsRotatingAll && page == showing,
+            };
+            entry.Click += (_, _) =>
+            {
+                vm.ShowPage(page);
+                Persist(session => WidgetPreferenceRecorder.SetRotationAsync(session, false));
+            };
+            show.Items.Add(entry);
+        }
+
+        return show;
     }
 
     private static MenuItem MenuEntry(string header, Action action)

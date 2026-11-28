@@ -13,7 +13,10 @@ namespace AIMonitor.Presentation.Wpf.ViewModels;
 /// - the widget cycles every four seconds through the services that returned data, never an unconfigured one
 /// - chevrons appear only when there is somewhere to go, and step immediately without a network fetch
 /// - choosing a service pins it; "All services" restores rotation; a click restarts the interval
-/// - the lead (five-hour) window supplies the severity and reset lines; the footer says how old the reading is
+/// - each gauge carries its state word, countdown and time-left bar (R-025); the footer says how old the reading is
+/// R-025 adds a second way to page, chosen in Settings: one kind of quota per page (Session, Weekly, Other) with a
+/// gauge per service, as the ESP32 desk display does. Rotation, the chevrons, pinning and the Show menu then step
+/// through those pages instead of the services.
 /// </summary>
 public sealed class WidgetViewModel : ViewModelBase
 {
@@ -21,6 +24,13 @@ public sealed class WidgetViewModel : ViewModelBase
     private readonly DispatcherTimer _rotationTimer;
     private int _rotateIndex;
     private string? _pinnedId;
+    private bool _pagesByQuota;
+    private int _pageIndex;
+    private QuotaPage? _pinnedPage;
+    private IReadOnlyList<QuotaPage> _pages = [QuotaPage.Session];
+    private readonly Dictionary<string, IReadOnlyList<MeterDisplayItem>> _lastGood = new(StringComparer.Ordinal);
+    private string _headerTitle = "";
+    private string _headerProviderId = "";
     private bool _rotationEnabled = true;
     private bool _isActive;
     private double _opacity = 0.92;
@@ -77,7 +87,8 @@ public sealed class WidgetViewModel : ViewModelBase
                     case nameof(ProviderTabViewModel.Status):
                     case nameof(ProviderTabViewModel.LastUpdated):
                     case nameof(ProviderTabViewModel.ErrorMessage):
-                        if (ReferenceEquals(s, CurrentProvider))
+                        // A quota page draws every service, so any of them changing redraws it.
+                        if (_pagesByQuota || ReferenceEquals(s, CurrentProvider))
                         {
                             RecalculateLayout();
                         }
@@ -150,7 +161,7 @@ public sealed class WidgetViewModel : ViewModelBase
 
     public bool IsPinned
     {
-        get => _pinnedId is not null;
+        get => _pagesByQuota ? _pinnedPage is not null : _pinnedId is not null;
         set
         {
             if (value == IsPinned)
@@ -158,9 +169,61 @@ public sealed class WidgetViewModel : ViewModelBase
                 return;
             }
 
-            _pinnedId = value ? CurrentProvider?.ProviderId : null;
+            if (_pagesByQuota)
+            {
+                _pinnedPage = value ? CurrentPage : null;
+            }
+            else
+            {
+                _pinnedId = value ? CurrentProvider?.ProviderId : null;
+            }
+
             AfterSelectionChanged();
         }
+    }
+
+    /// <summary>R-025: the widget pages by kind of quota rather than by service (Settings › Widget mode).</summary>
+    public bool PagesByQuota
+    {
+        get => _pagesByQuota;
+        private set
+        {
+            if (SetProperty(ref _pagesByQuota, value))
+            {
+                AfterSelectionChanged();
+            }
+        }
+    }
+
+    /// <summary>The quota pages that have something on them, in the display's order: Session, Weekly, Other.</summary>
+    public IReadOnlyList<QuotaPage> Pages => _pages;
+
+    /// <summary>The quota page on screen when <see cref="PagesByQuota"/> is on.</summary>
+    public QuotaPage CurrentPage
+    {
+        get
+        {
+            if (_pinnedPage is QuotaPage pinned && _pages.Contains(pinned))
+            {
+                return pinned;
+            }
+
+            return _rotationEnabled ? _pages[_pageIndex % _pages.Count] : _pages[0];
+        }
+    }
+
+    /// <summary>The header text: the service's name, or the page name ("Session") when paging by quota.</summary>
+    public string HeaderTitle
+    {
+        get => _headerTitle;
+        private set => SetProperty(ref _headerTitle, value);
+    }
+
+    /// <summary>Whose logo the header shows; empty on a quota page, where every gauge has its own.</summary>
+    public string HeaderProviderId
+    {
+        get => _headerProviderId;
+        private set => SetProperty(ref _headerProviderId, value);
     }
 
     /// <summary>Settings flag: cycle through the services (unless one is pinned).</summary>
@@ -177,7 +240,7 @@ public sealed class WidgetViewModel : ViewModelBase
     }
 
     /// <summary>"All services (rotate)" is the checked item in the Show menu.</summary>
-    public bool IsRotatingAll => _rotationEnabled && _pinnedId is null;
+    public bool IsRotatingAll => _rotationEnabled && !IsPinned;
 
     public IReadOnlyList<ProviderTabViewModel> Providers => _providers;
 
@@ -339,6 +402,7 @@ public sealed class WidgetViewModel : ViewModelBase
         Opacity = settings.WidgetOpacity;
         AlwaysOnTop = settings.WidgetAlwaysOnTop;
         RotationEnabled = settings.WidgetRotationEnabled;
+        PagesByQuota = settings.WidgetPages == AppSettings.WidgetPagesByQuota;
     }
 
     /// <summary>The widget window is on screen: run the rotation timer only while it is.</summary>
@@ -369,33 +433,66 @@ public sealed class WidgetViewModel : ViewModelBase
 
     private void RecalculateLayout(DateTimeOffset? now = null)
     {
-        var currentProvider = CurrentProvider;
-        var validMeters = currentProvider?.Meters
-            .Where(HasValue)
-            .ToList() ?? [];
-
         var clock = now ?? DateTimeOffset.UtcNow;
         Now = clock;
-        StatusText = FormatStatus(currentProvider?.LastUpdated, clock);
+
+        List<WidgetGauge> candidates;
+        DateTimeOffset? lastUpdated;
+        string emptyMessage;
+        if (_pagesByQuota)
+        {
+            // R-025: the readings the ESP32 display gets, so a failed refresh shows the last values as Stale.
+            var readings = QuotaReadings();
+            var pages = WidgetGauges.PagesOf(readings.SelectMany(r => r.Windows));
+            if (!_pages.SequenceEqual(pages))
+            {
+                _pages = pages;
+                OnPropertyChanged(nameof(Pages));
+            }
+
+            var page = CurrentPage;
+            candidates = WidgetGauges.ForPage(readings, page).ToList();
+            lastUpdated = _providers.Where(p => readings.Any(r => r.ProviderId == p.ProviderId))
+                .Select(p => p.LastUpdated).Where(t => t.HasValue).DefaultIfEmpty(null).Min();
+            HeaderTitle = WidgetGauges.PageTitle(page);
+            HeaderProviderId = "";
+            emptyMessage = candidates.Count > 0 ? "" : "Waiting for data…";
+        }
+        else
+        {
+            var currentProvider = CurrentProvider;
+            var providerId = currentProvider?.ProviderId ?? "";
+            candidates = (currentProvider?.Meters ?? [])
+                .Where(HasValue)
+                .Select(m => WidgetGauges.ForWindow(providerId, m, stale: false))
+                .ToList();
+            lastUpdated = currentProvider?.LastUpdated;
+            HeaderTitle = currentProvider?.DisplayName ?? "";
+            HeaderProviderId = providerId;
+            emptyMessage = candidates.Count > 0 ? "" : FormatEmptyMessage(currentProvider);
+        }
+
+        StatusText = FormatStatus(lastUpdated, clock);
         var hasStatus = !string.IsNullOrEmpty(StatusText);
 
         var layout = WidgetLayout.Compute(
             _lastWidth,
             _lastHeight,
-            validMeters.Count,
+            candidates.Count,
             _lastHeaderHeight,
             _lastLineHeight,
             hasStatus,
-            framed: true);
+            framed: true,
+            // A quota page without any second line (no model groups) gives that line to the arc.
+            maxCaptionLines: _pagesByQuota && candidates.All(g => g.SubCaption.Length == 0) ? 1 : 2);
 
-        var newVisibleMeters = validMeters.Take(layout.Count).ToList();
+        var gauges = candidates.Take(layout.Count).ToList();
+        var newVisibleMeters = gauges.Where(g => g.Meter is not null).Select(g => g.Meter!).ToList();
         if (!VisibleMeters.SequenceEqual(newVisibleMeters, ReferenceEqualityComparer.Instance))
         {
             VisibleMeters = newVisibleMeters;
         }
 
-        var providerId = currentProvider?.ProviderId ?? "";
-        var gauges = newVisibleMeters.Select(m => WidgetGauges.ForWindow(providerId, m, stale: false)).ToList();
         if (!Gauges.SequenceEqual(gauges))
         {
             Gauges = gauges;
@@ -416,21 +513,48 @@ public sealed class WidgetViewModel : ViewModelBase
         HeaderRowHeight = _lastHeaderHeight + 5.0;
         FooterRowHeight = hasStatus ? _lastLineHeight + 4.0 : 0.0;
 
-        EmptyMessage = validMeters.Count > 0 ? "" : FormatEmptyMessage(currentProvider);
-        CanPage = Showable().Count > 1;
+        EmptyMessage = emptyMessage;
+        CanPage = PageCount() > 1;
         OnPropertyChanged(nameof(IsRotatingAll));
-        PlaceCaptionLines(layout, newVisibleMeters, hasStatus);
+        PlaceCaptionLines(layout, gauges.Count, hasStatus);
+
+        // Quota pages come and go with the data, and the timer only runs when there is more than one.
+        if (_pagesByQuota)
+        {
+            SyncRotation();
+        }
     }
+
+    /// <summary>
+    /// What a quota page draws from: the tray's readings (last good values kept, marked stale), less the services
+    /// that were never set up. Nothing until the first refresh has answered.
+    /// </summary>
+    private IReadOnlyList<Tray.TrayReading> QuotaReadings()
+    {
+        if (!_providers.Any(p => p.HasSnapshot))
+        {
+            return [];
+        }
+
+        var readings = Tray.TrayReadings.Build(_providers, _lastGood);
+        return readings
+            .Where((reading, i) => reading.Windows.Count > 0
+                || _providers[i].IsConfigured
+                || !string.IsNullOrEmpty(_providers[i].ErrorMessage))
+            .ToList();
+    }
+
+    private int PageCount() => _pagesByQuota ? _pages.Count : Showable().Count;
 
     /// <summary>
     /// Shows the "updated … ago" footer when it fits under the gauges; it is dropped rather than overprinted
     /// (1.3.3 <c>paintEvent</c>). The gauges carry their own state word and countdown (R-025).
     /// </summary>
-    private void PlaceCaptionLines(WidgetLayoutResult layout, IReadOnlyList<MeterDisplayItem> shown, bool hasStatus)
+    private void PlaceCaptionLines(WidgetLayoutResult layout, int shown, bool hasStatus)
     {
-        if (shown.Count == 0 || layout.TooSmall)
+        if (shown == 0 || layout.TooSmall)
         {
-            ShowFooter = hasStatus && !layout.TooSmall && shown.Count == 0;
+            ShowFooter = hasStatus && !layout.TooSmall && shown == 0;
             return;
         }
 
@@ -490,6 +614,12 @@ public sealed class WidgetViewModel : ViewModelBase
     /// </summary>
     private void Page(int step)
     {
+        if (_pagesByQuota)
+        {
+            StepQuotaPage(step);
+            return;
+        }
+
         var showable = Showable();
         if (showable.Count < 2)
         {
@@ -516,6 +646,56 @@ public sealed class WidgetViewModel : ViewModelBase
         }
     }
 
+    /// <summary>R-025: the same stepping over quota pages; a pinned page or rotation off moves the pin.</summary>
+    private void StepQuotaPage(int step)
+    {
+        var count = _pages.Count;
+        if (count < 2)
+        {
+            return;
+        }
+
+        var here = Math.Max(0, IndexOfPage(CurrentPage));
+        var target = (here + step + count) % count;
+        if (_pinnedPage is not null || !_rotationEnabled)
+        {
+            _pinnedPage = _pages[target];
+        }
+        else
+        {
+            _pageIndex = target;
+        }
+
+        AfterSelectionChanged();
+        if (_rotationTimer.IsEnabled)
+        {
+            _rotationTimer.Stop();
+            _rotationTimer.Start();
+        }
+    }
+
+    private int IndexOfPage(QuotaPage page)
+    {
+        for (var i = 0; i < _pages.Count; i++)
+        {
+            if (_pages[i] == page)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>R-025 menu choice when paging by quota: pins that page, as choosing a service pins the service.</summary>
+    public void ShowPage(QuotaPage page)
+    {
+        _pinnedPage = page;
+        _rotationEnabled = false;
+        AfterSelectionChanged();
+        OnPropertyChanged(nameof(RotationEnabled));
+    }
+
     /// <summary>A menu choice: pins the service so rotating away does not undo the click a second later.</summary>
     public void ShowProvider(string providerId)
     {
@@ -529,6 +709,7 @@ public sealed class WidgetViewModel : ViewModelBase
     public void ShowAllProviders()
     {
         _pinnedId = null;
+        _pinnedPage = null;
         _rotationEnabled = true;
         AfterSelectionChanged();
         OnPropertyChanged(nameof(RotationEnabled));
@@ -542,6 +723,18 @@ public sealed class WidgetViewModel : ViewModelBase
 
     private void AdvanceRotation()
     {
+        if (_pagesByQuota)
+        {
+            if (_pages.Count < 2)
+            {
+                return;
+            }
+
+            _pageIndex = (Math.Max(0, IndexOfPage(CurrentPage)) + 1) % _pages.Count;
+            AfterSelectionChanged();
+            return;
+        }
+
         var showable = Showable();
         if (showable.Count < 2)
         {
@@ -565,7 +758,7 @@ public sealed class WidgetViewModel : ViewModelBase
     /// <summary>Run the timer only while the widget is up, rotating, unpinned and has somewhere to go.</summary>
     private void SyncRotation()
     {
-        var rotate = _isActive && _rotationEnabled && _pinnedId is null && Showable().Count > 1;
+        var rotate = _isActive && _rotationEnabled && !IsPinned && PageCount() > 1;
         if (rotate && !_rotationTimer.IsEnabled)
         {
             _rotationTimer.Start();

@@ -77,6 +77,41 @@ public class SettingsViewModelTests
     }
 
     [Fact]
+    public async Task WidgetPages_PreviewLive_SaveByQuota_AndCancelRestoresByService()
+    {
+        // R-025: the widget's page choice previews while the dialog is open, is saved, and Cancel takes it back.
+        var initial = new AppSettings();
+        Assert.Equal(AppSettings.WidgetPagesByService, initial.WidgetPages);
+        var store = new FakeSettingsStore(initial);
+        using var session = new SettingsSession(store, initial);
+        var previews = new List<AppSettings>();
+        var vm = new SettingsViewModel(session, new FakeStartupRegistrar(), previews.Add);
+        Assert.True(vm.WidgetPagesByService);
+
+        vm.WidgetPagesByQuota = true;
+        Assert.False(vm.WidgetPagesByService);
+        Assert.Equal(AppSettings.WidgetPagesByQuota, previews[^1].WidgetPages);
+
+        vm.Cancel();
+        Assert.Equal(AppSettings.WidgetPagesByService, previews[^1].WidgetPages);
+
+        var again = new SettingsViewModel(session, new FakeStartupRegistrar(), _ => { }) { WidgetPagesByQuota = true };
+        await again.SaveAsync();
+        Assert.Equal(AppSettings.WidgetPagesByQuota, store.SavedSettings!.WidgetPages);
+        Assert.Equal(AppSettings.WidgetPagesByQuota, session.Current.WidgetPages);
+    }
+
+    [Theory]
+    [InlineData("quota", "quota")]
+    [InlineData("service", "service")]
+    [InlineData("pages", "service")]
+    [InlineData("", "service")]
+    public void WidgetPages_NormalizesUnknownValuesToService(string stored, string expected)
+    {
+        Assert.Equal(expected, (new AppSettings { WidgetPages = stored }).Normalize().WidgetPages);
+    }
+
+    [Fact]
     public async Task SaveAsync_PreservesUnmanagedFieldsLikeGeometryAndProviders()
     {
         var initial = new AppSettings { Theme = "system", RefreshIntervalSeconds = 60 };

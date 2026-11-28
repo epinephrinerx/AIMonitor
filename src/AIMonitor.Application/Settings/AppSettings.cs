@@ -29,6 +29,15 @@ public sealed record AppSettings
 
     public bool WidgetRotationEnabled { get; init; } = true;
 
+    /// <summary>
+    /// How the widget pages (R-025): "service" shows one service per page (the original widget), "quota" one kind
+    /// of quota per page with a gauge per service, as the ESP32 desk display does.
+    /// </summary>
+    public string WidgetPages { get; init; } = WidgetPagesByService;
+
+    public const string WidgetPagesByService = "service";
+    public const string WidgetPagesByQuota = "quota";
+
     public bool ShowConnectionsAtStartup { get; init; } = true;
 
     public int ChartRangeDays { get; init; } = 14;
@@ -114,6 +123,7 @@ public sealed record AppSettings
             // 0 means "Manual only" (1.3.3 INTERVAL_OPTIONS); anything else is clamped.
             RefreshIntervalSeconds = RefreshIntervalSeconds == 0 ? 0 : Math.Clamp(RefreshIntervalSeconds, 30, 86_400),
             WidgetOpacity = Math.Clamp(WidgetOpacity, 0.25, 1.0),
+            WidgetPages = WidgetPages == WidgetPagesByQuota ? WidgetPagesByQuota : WidgetPagesByService,
             ChartRangeDays = range,
             ChartMetric = metric,
             ActiveProvider = activeProvider,

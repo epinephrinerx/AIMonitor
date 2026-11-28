@@ -51,17 +51,28 @@
                             Visibility="{Binding CanPage, Converter={StaticResource BoolToVisibility}}">
                     <Button Content="&#x2039;" Command="{Binding PreviousProviderCommand}"
                             Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextSecondaryBrush}"
-                            FontSize="16" FontWeight="Bold" Cursor="Hand" Padding="5,0" ToolTip="Previous service" />
+                            FontSize="16" FontWeight="Bold" Cursor="Hand" Padding="5,0" ToolTip="Previous page" />
                     <Button Content="&#x203A;" Command="{Binding NextProviderCommand}"
                             Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextSecondaryBrush}"
-                            FontSize="16" FontWeight="Bold" Cursor="Hand" Padding="5,0" ToolTip="Next service" />
+                            FontSize="16" FontWeight="Bold" Cursor="Hand" Padding="5,0" ToolTip="Next page" />
                 </StackPanel>
                 <!-- R-025: the service logo in front of its name -->
                 <controls:ServiceLogoView DockPanel.Dock="Left" Width="{Binding HeaderHeight}" Height="{Binding HeaderHeight}"
                                           Margin="0,0,5,0" VerticalAlignment="Center"
-                                          ProviderId="{Binding CurrentProvider.ProviderId}"
-                                          ServiceName="{Binding CurrentProvider.DisplayName}" />
-                <TextBlock Text="{Binding CurrentProvider.DisplayName}" FontWeight="SemiBold" FontSize="13"
+                                          ProviderId="{Binding HeaderProviderId}"
+                                          ServiceName="{Binding HeaderTitle}">
+                    <controls:ServiceLogoView.Style>
+                        <Style TargetType="controls:ServiceLogoView">
+                            <Style.Triggers>
+                                <!-- A quota page has no single service: every gauge carries its own logo. -->
+                                <DataTrigger Binding="{Binding HeaderProviderId}" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </controls:ServiceLogoView.Style>
+                </controls:ServiceLogoView>
+                <TextBlock x:Name="HeaderTitleTextBlock" Text="{Binding HeaderTitle}" FontWeight="SemiBold" FontSize="13"
                            Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
             </DockPanel>
 

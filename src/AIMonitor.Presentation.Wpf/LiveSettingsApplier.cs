@@ -21,6 +21,7 @@ public sealed class LiveSettingsApplier
     private double? _lastAppliedWidgetOpacity;
     private bool? _lastAppliedWidgetAlwaysOnTop;
     private bool? _lastAppliedWidgetRotation;
+    private string? _lastAppliedWidgetPages;
     private bool _hasAppliedWidgetSettings;
 
     public LiveSettingsApplier(
@@ -65,7 +66,8 @@ public sealed class LiveSettingsApplier
         var widgetSettingsChanged = !_hasAppliedWidgetSettings
             || _lastAppliedWidgetOpacity != settings.WidgetOpacity
             || _lastAppliedWidgetAlwaysOnTop != settings.WidgetAlwaysOnTop
-            || _lastAppliedWidgetRotation != settings.WidgetRotationEnabled;
+            || _lastAppliedWidgetRotation != settings.WidgetRotationEnabled
+            || _lastAppliedWidgetPages != settings.WidgetPages;
 
         if (widgetSettingsChanged)
         {
@@ -73,6 +75,7 @@ public sealed class LiveSettingsApplier
             _lastAppliedWidgetOpacity = settings.WidgetOpacity;
             _lastAppliedWidgetAlwaysOnTop = settings.WidgetAlwaysOnTop;
             _lastAppliedWidgetRotation = settings.WidgetRotationEnabled;
+            _lastAppliedWidgetPages = settings.WidgetPages;
             _hasAppliedWidgetSettings = true;
         }
 

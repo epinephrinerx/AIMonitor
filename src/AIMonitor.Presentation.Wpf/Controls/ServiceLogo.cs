@@ -28,14 +28,6 @@ internal static class ServiceLogo
 
     internal static bool IsMask(string providerId) => providerId == "openai";
 
-    /// <summary>The short name the display puts beside the logo: "Codex" and "Antigravity" rather than the tab names.</summary>
-    internal static string ShortName(string providerId, string displayName) => providerId switch
-    {
-        "openai" => "Codex",
-        "agy" => "Antigravity",
-        _ => displayName,
-    };
-
     internal static ImageSource? Image(string providerId)
     {
         var file = FileFor(providerId);

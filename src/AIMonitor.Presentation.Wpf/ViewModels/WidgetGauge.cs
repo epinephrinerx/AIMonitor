@@ -141,6 +141,101 @@ public static class WidgetGauges
         };
     }
 
+    /// <summary>The header of a quota page.</summary>
+    public static string PageTitle(QuotaPage page) => page switch
+    {
+        QuotaPage.Session => "Session",
+        QuotaPage.Weekly => "Weekly",
+        _ => "Other",
+    };
+
+    /// <summary>The pages that have at least one window, in order (Session, Weekly, Other); Session when none has.</summary>
+    public static IReadOnlyList<QuotaPage> PagesOf(IEnumerable<MeterDisplayItem> windows)
+    {
+        ArgumentNullException.ThrowIfNull(windows);
+        var present = windows.Select(PageOf).ToHashSet();
+        var pages = Enum.GetValues<QuotaPage>().Where(present.Contains).ToList();
+        return pages.Count > 0 ? pages : [QuotaPage.Session];
+    }
+
+    /// <summary>The short name the display puts beside the logo: "Codex" and "Antigravity" rather than the tab names.</summary>
+    public static string ShortName(string providerId, string displayName) => providerId switch
+    {
+        "openai" => "Codex",
+        "agy" => "Antigravity",
+        _ => displayName,
+    };
+
+    /// <summary>
+    /// The window a service shows on <paramref name="page"/> (firmware <c>collectItems</c>): the one named exactly like
+    /// the page ("Weekly", not "Weekly Fable"), otherwise the first of that kind; null when it has none.
+    /// </summary>
+    public static MeterDisplayItem? Pick(IEnumerable<MeterDisplayItem> windows, QuotaPage page)
+    {
+        ArgumentNullException.ThrowIfNull(windows);
+        MeterDisplayItem? first = null;
+        foreach (var window in windows.Where(w => PageOf(w) == page))
+        {
+            if (SubLabel(window, page).Length == 0)
+            {
+                return window;
+            }
+
+            first ??= window;
+        }
+
+        return first;
+    }
+
+    /// <summary>
+    /// A quota page: one gauge per service, in service order. A service with no windows at all shows "--" and why on
+    /// every page; one that has windows but none of this kind is left off the page.
+    /// </summary>
+    public static IEnumerable<WidgetGauge> ForPage(IEnumerable<Tray.TrayReading> readings, QuotaPage page)
+    {
+        ArgumentNullException.ThrowIfNull(readings);
+        foreach (var reading in readings)
+        {
+            var name = ShortName(reading.ProviderId, reading.ProviderName);
+            if (reading.Windows.Count == 0)
+            {
+                yield return new WidgetGauge
+                {
+                    ProviderId = reading.ProviderId,
+                    Caption = name,
+                    LogoInCaption = true,
+                    Status = GaugeStatus.NoData,
+                    StatusText = string.IsNullOrWhiteSpace(reading.Detail) ? "No data" : reading.Detail,
+                };
+                continue;
+            }
+
+            if (Pick(reading.Windows, page) is not { } window)
+            {
+                continue;
+            }
+
+            var (status, text) = StatusOf(window, reading.IsStale);
+            yield return new WidgetGauge
+            {
+                ProviderId = reading.ProviderId,
+                Caption = name,
+                SubCaption = SubLabel(window, page),
+                LogoInCaption = true,
+                Value = window.Value,
+                ValueText = window.HasPercent ? window.ValueText : "--",
+                HasPercent = window.HasPercent,
+                Severity = window.Severity,
+                Status = status,
+                StatusText = text,
+                ResetsAt = window.ResetsAt,
+                WindowLength = LengthOf(page),
+                IsStale = reading.IsStale,
+                Meter = window,
+            };
+        }
+    }
+
     /// <summary>The state word: Locked, Stale, or the severity word when there is a percentage; nothing otherwise.</summary>
     internal static (GaugeStatus Status, string Text) StatusOf(MeterDisplayItem meter, bool stale)
     {

@@ -155,6 +155,14 @@
                                    Style="{StaticResource Hint}" Margin="0,0,0,8" />
                         <CheckBox Content="Always on top" IsChecked="{Binding WidgetAlwaysOnTop}" Margin="0,0,0,8"
                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <!-- R-025: page the widget by service, or by kind of quota as the ESP32 display does -->
+                        <TextBlock Text="Pages" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                        <RadioButton x:Name="WidgetPagesByServiceRadio" GroupName="WidgetPages" Content="One service per page"
+                                     IsChecked="{Binding WidgetPagesByService}" Margin="0,0,0,4"
+                                     Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <RadioButton x:Name="WidgetPagesByQuotaRadio" GroupName="WidgetPages" Content="One quota kind per page, every service side by side"
+                                     IsChecked="{Binding WidgetPagesByQuota}" Margin="0,0,0,8"
+                                     Foreground="{DynamicResource TextPrimaryBrush}" />
                         <DockPanel Margin="0,4,0,0">
                             <TextBlock Text="Opacity" Foreground="{DynamicResource TextSecondaryBrush}" DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,10,0" />
                             <TextBlock x:Name="OpacityPercentLabel" Text="{Binding OpacityPercent, StringFormat='{}{0}%'}" Foreground="{DynamicResource TextPrimaryBrush}"

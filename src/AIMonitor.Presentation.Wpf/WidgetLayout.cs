@@ -61,7 +61,8 @@ public static class WidgetLayout
         double headerHeight,
         double lineHeight,
         bool hasStatus,
-        bool framed = false)
+        bool framed = false,
+        int maxCaptionLines = 2)
     {
         if (meterCount <= 0)
         {
@@ -82,7 +83,7 @@ public static class WidgetLayout
 
         double byWidth = ((contentWidth - (Gap * (count - 1))) / count) - pad;
         double room = height - y - Margin - footer - pad;
-        int captionLines = 2;
+        int captionLines = Math.Clamp(maxCaptionLines, 1, 2);
         bool countdown = framed;
         bool bar = framed;
         double labelBlock = LabelBlock(lineHeight, captionLines, countdown, bar);

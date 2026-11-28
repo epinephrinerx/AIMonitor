@@ -168,6 +168,21 @@ internal static class Program
                 var widget = new WidgetWindow { DataContext = widgetVm, Width = size.Item1, Height = size.Item2 };
                 Capture(widget, $"widget-{size.Item1}x{size.Item2}-{theme}");
                 widget.Close();
+
+                // R-025: the same sizes paging by kind of quota, Session and Weekly pages.
+                var quotaVm = new WidgetViewModel(vm.ProviderTabs);
+                quotaVm.ApplySettings(settings with
+                {
+                    WidgetOpacity = 1, WidgetAlwaysOnTop = false, WidgetRotationEnabled = false,
+                    WidgetPages = AppSettings.WidgetPagesByQuota,
+                });
+                foreach (var page in new[] { QuotaPage.Session, QuotaPage.Weekly })
+                {
+                    quotaVm.ShowPage(page);
+                    var quotaWidget = new WidgetWindow { DataContext = quotaVm, Width = size.Item1, Height = size.Item2 };
+                    Capture(quotaWidget, $"widget-quota-{page.ToString().ToLowerInvariant()}-{size.Item1}x{size.Item2}-{theme}");
+                    quotaWidget.Close();
+                }
             }
 
             var settingsVm = new SettingsViewModel(session, new SampleStartup(), _ => { });

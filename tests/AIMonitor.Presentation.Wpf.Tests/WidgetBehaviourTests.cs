@@ -159,6 +159,124 @@ public sealed class WidgetBehaviourTests
         Assert.False(vm.IsTooSmall);
     }
 
+    private static ProviderTabViewModel Quota(string id, string name, params Meter[] meters)
+    {
+        var tab = new ProviderTabViewModel(id, name);
+        tab.UpdateFromSnapshot(new ProviderSnapshot(id, configured: true, meters: meters, fetchedAt: Now), Now);
+        return tab;
+    }
+
+    private static WidgetViewModel ByQuota(params ProviderTabViewModel[] tabs)
+    {
+        var vm = new WidgetViewModel(tabs);
+        vm.ApplySettings(new AppSettings { WidgetPages = AppSettings.WidgetPagesByQuota });
+        vm.UpdateLayout(300, 300, 16, 12);
+        return vm;
+    }
+
+    [Fact]
+    public void QuotaPages_PutEveryServiceSideBySide_WithTheWindowNamedLikeThePage()
+    {
+        // R-025: as on the ESP32 display, "Weekly" is chosen over "Weekly · Fable only", and AGY's group is the sub line.
+        var claude = Quota("claude", "Claude",
+            new Meter("session", "session", "Session", "5-hour window", 42, resetsAt: Now.AddHours(2)),
+            new Meter("weekly_scoped", "weekly-fable", "Weekly", "Fable only", 90),
+            new Meter("weekly_all", "weekly", "Weekly", "All models", 60));
+        var openai = Quota("openai", "OpenAI / Codex",
+            new Meter("session", "session", "Session", "Codex quota", 10),
+            new Meter("weekly", "weekly", "Weekly", "Codex quota", 20));
+        var agy = Quota("agy", "Gemini / AGY",
+            new Meter("session", "agy_g-5h", "Gemini Models · Session", "5-hour window", 11),
+            new Meter("weekly", "agy_g-weekly", "Gemini Models · Weekly", "Weekly window", 12));
+        var vm = ByQuota(claude, openai, agy);
+
+        Assert.Equal([QuotaPage.Session, QuotaPage.Weekly], vm.Pages);
+        Assert.Equal("Session", vm.HeaderTitle);
+        Assert.Equal("", vm.HeaderProviderId);
+        Assert.Equal(["Claude", "Codex", "Antigravity"], vm.Gauges.Select(g => g.Caption));
+        Assert.All(vm.Gauges, g => Assert.True(g.LogoInCaption));
+        Assert.Equal(["", "", "Gemini Models"], vm.Gauges.Select(g => g.SubCaption));
+        Assert.Equal(TimeSpan.FromHours(5), vm.Gauges[0].WindowLength);
+
+        vm.NextProvider();
+        Assert.Equal(QuotaPage.Weekly, vm.CurrentPage);
+        Assert.Equal("Weekly", vm.HeaderTitle);
+        Assert.Equal([60.0, 20.0, 12.0], vm.Gauges.Select(g => g.Value));
+        Assert.Equal(TimeSpan.FromDays(7), vm.Gauges[0].WindowLength);
+    }
+
+    [Fact]
+    public void QuotaPages_ShowAFailingServiceAsDashesWithTheReason_AndLeaveOutOneNeverSetUp()
+    {
+        var claude = Quota("claude", "Claude", new Meter("session", "session", "Session", "5-hour window", 42));
+        var failing = new ProviderTabViewModel("openai", "OpenAI / Codex");
+        failing.UpdateFromSnapshot(new ProviderSnapshot("openai", configured: true, error: "token expired", fetchedAt: Now), Now);
+        var unused = Tab("agy", "Gemini / AGY", configured: false);
+        var vm = ByQuota(claude, failing, unused);
+
+        Assert.Equal(["Claude", "Codex"], vm.Gauges.Select(g => g.Caption));
+        var codex = vm.Gauges[1];
+        Assert.Equal("--", codex.ValueText);
+        Assert.False(codex.HasPercent);
+        Assert.Equal(GaugeStatus.NoData, codex.Status);
+        Assert.False(string.IsNullOrEmpty(codex.StatusText));
+        Assert.Null(codex.Meter);
+    }
+
+    [Fact]
+    public void QuotaPages_KeepTheLastReadingAsStale_WhenARefreshFails()
+    {
+        var claude = Quota("claude", "Claude", new Meter("session", "session", "Session", "5-hour window", 42));
+        var vm = ByQuota(claude);
+        Assert.False(vm.Gauges[0].IsStale);
+
+        claude.UpdateFromSnapshot(new ProviderSnapshot("claude", configured: true, error: "network down", fetchedAt: Now), Now);
+
+        var gauge = Assert.Single(vm.Gauges);
+        Assert.True(gauge.IsStale);
+        Assert.Equal(GaugeStatus.Stale, gauge.Status);
+        Assert.Equal("Stale", gauge.StatusText);
+        Assert.Equal(42, gauge.Value);
+    }
+
+    [Fact]
+    public void QuotaPages_RotateAndPin_LikeServicePagesDo()
+    {
+        var claude = Quota("claude", "Claude",
+            new Meter("session", "session", "Session", "5-hour window", 42),
+            new Meter("weekly_all", "weekly", "Weekly", "All models", 60));
+        var vm = ByQuota(claude);
+        vm.SetActive(true);
+        Assert.True(vm.CanPage);
+        Assert.True(vm.IsRotationTimerRunning);
+
+        vm.ShowPage(QuotaPage.Weekly);
+        Assert.Equal(QuotaPage.Weekly, vm.CurrentPage);
+        Assert.True(vm.IsPinned);
+        Assert.False(vm.IsRotatingAll);
+        Assert.False(vm.IsRotationTimerRunning);
+
+        vm.ShowAllProviders();
+        Assert.False(vm.IsPinned);
+        Assert.True(vm.IsRotationTimerRunning);
+        vm.SetActive(false);
+    }
+
+    [Fact]
+    public void SwitchingBackToServicePages_RestoresTheServiceHeader()
+    {
+        var claude = Quota("claude", "Claude", new Meter("session", "session", "Session", "5-hour window", 42));
+        var vm = ByQuota(claude);
+        Assert.Equal("Session", vm.HeaderTitle);
+
+        vm.ApplySettings(new AppSettings { WidgetPages = AppSettings.WidgetPagesByService });
+
+        Assert.False(vm.PagesByQuota);
+        Assert.Equal("Claude", vm.HeaderTitle);
+        Assert.Equal("claude", vm.HeaderProviderId);
+        Assert.Equal("Session", Assert.Single(vm.Gauges).Caption);
+    }
+
     [Fact]
     public void EmptyMessage_ExplainsWhyThereIsNothingToDraw()
     {

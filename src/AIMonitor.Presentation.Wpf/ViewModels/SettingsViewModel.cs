@@ -24,6 +24,7 @@ public sealed class SettingsViewModel : ViewModelBase
     private int _refreshIntervalSeconds;
     private double _widgetOpacity;
     private bool _widgetAlwaysOnTop;
+    private bool _widgetPagesByQuota;
     private int _chartRangeDays;
     private WindowSizeOption _selectedWindowSize;
 
@@ -74,6 +75,7 @@ public sealed class SettingsViewModel : ViewModelBase
         ];
         _widgetOpacity = Math.Clamp(_entrySettings.WidgetOpacity, 0.25, 1.0);
         _widgetAlwaysOnTop = _entrySettings.WidgetAlwaysOnTop;
+        _widgetPagesByQuota = _entrySettings.WidgetPages == AppSettings.WidgetPagesByQuota;
         _chartRangeDays = _entrySettings.ChartRangeDays;
         _selectedWindowSize = WindowSizeOption.FromSize(_entrySettings.DashboardWidth, _entrySettings.DashboardHeight);
 
@@ -290,6 +292,29 @@ public sealed class SettingsViewModel : ViewModelBase
         }
     }
 
+    /// <summary>R-025: one kind of quota per widget page, a gauge per service, as on the ESP32 display.</summary>
+    public bool WidgetPagesByQuota
+    {
+        get => _widgetPagesByQuota;
+        set
+        {
+            if (SetProperty(ref _widgetPagesByQuota, value))
+            {
+                OnPropertyChanged(nameof(WidgetPagesByService));
+                ApplyPreview();
+            }
+        }
+    }
+
+    /// <summary>The other radio button of the same choice.</summary>
+    public bool WidgetPagesByService
+    {
+        get => !_widgetPagesByQuota;
+        set => WidgetPagesByQuota = !value;
+    }
+
+    private string WidgetPages => _widgetPagesByQuota ? AppSettings.WidgetPagesByQuota : AppSettings.WidgetPagesByService;
+
     public int ChartRangeDays
     {
         get => _chartRangeDays;
@@ -340,6 +365,7 @@ public sealed class SettingsViewModel : ViewModelBase
             Theme = Theme,
             WidgetOpacity = WidgetOpacity,
             WidgetAlwaysOnTop = WidgetAlwaysOnTop,
+            WidgetPages = WidgetPages,
             DashboardWidth = SelectedWindowSize.Width,
             DashboardHeight = SelectedWindowSize.Height,
             AgentBudgets = BuildBudgetsFromRows()
@@ -376,6 +402,7 @@ public sealed class SettingsViewModel : ViewModelBase
                 Providers = WithProviderToggles(s.Providers),
                 WidgetOpacity = WidgetOpacity,
                 WidgetAlwaysOnTop = WidgetAlwaysOnTop,
+                WidgetPages = WidgetPages,
                 ChartRangeDays = ChartRangeDays,
                 DashboardWidth = SelectedWindowSize.Width,
                 DashboardHeight = SelectedWindowSize.Height,
@@ -440,6 +467,7 @@ public sealed class SettingsViewModel : ViewModelBase
             Theme = _entrySettings.Theme,
             WidgetOpacity = _entrySettings.WidgetOpacity,
             WidgetAlwaysOnTop = _entrySettings.WidgetAlwaysOnTop,
+            WidgetPages = _entrySettings.WidgetPages,
             DashboardWidth = _entrySettings.DashboardWidth,
             DashboardHeight = _entrySettings.DashboardHeight,
             AgentBudgets = _entrySettings.AgentBudgets
