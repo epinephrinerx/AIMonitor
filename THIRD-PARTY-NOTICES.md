@@ -107,5 +107,14 @@ Windows operating system.
 
 ---
 
-*This file was last reviewed: 2026-10-01.*
+## Service logos
+
+The widget shows the Claude, Codex and Antigravity logos (`assets/`, converted by
+`tools/make_widget_logos.py` into `src/AIMonitor.Presentation.Wpf/Assets/Logos/`). They are
+trademarks of their respective owners, are used only to identify each service, and are not
+covered by this project's licence.
+
+---
+
+*This file was last reviewed: 2026-11-28.*
 *If you discover an omission or inaccuracy, please open an issue on the project repository.*

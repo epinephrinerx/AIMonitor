@@ -110,7 +110,10 @@ internal static class DisplayFrame
     /// "Weekly"), so the subtitle is folded in when it names a scope: "Weekly" + "Fable only" → "Weekly Fable".
     /// Subtitles that only describe the window ("5-hour window", "All models", "Codex quota") are dropped.
     /// </summary>
-    internal static string Label(string title, string subtitle)
+    internal static string Label(string title, string subtitle) => Fit(WindowName(title, subtitle), MaxLabelLength);
+
+    /// <summary><see cref="Label"/> before it is cut to the firmware's buffer; the widget pages by it too (R-025).</summary>
+    internal static string WindowName(string title, string subtitle)
     {
         var name = (title ?? "").Replace(" · ", " ", StringComparison.Ordinal).Trim();
         var detail = (subtitle ?? "").Trim();
@@ -123,7 +126,7 @@ internal static class DisplayFrame
             name = $"{name} {detail}";
         }
 
-        return Fit(name, MaxLabelLength);
+        return name;
     }
 
     private static bool IsDescriptiveSubtitle(string subtitle) =>

@@ -23,6 +23,8 @@
   <ItemGroup>
     <!-- About > Third-party notices reads this file from beside the executable. -->
     <None Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
+    <!-- R-025: service logos for the widget, generated from assets/ by tools/make_widget_logos.py. -->
+    <Resource Include="Assets\Logos\*.png" />
   </ItemGroup>
 
   <ItemGroup>

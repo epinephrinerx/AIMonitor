@@ -109,27 +109,54 @@ public sealed class WidgetBehaviourTests
     }
 
     [Fact]
-    public void LeadLines_ShowResetCountdown_AndSeverityWordOnceNotNormal()
+    public void Gauges_CarryStateWord_ResetTime_AndWindowLength()
     {
+        // R-025: each gauge says its own state and counts down to its own reset, as on the ESP32 display.
         var tab = new ProviderTabViewModel("claude", "Claude");
         tab.UpdateFromSnapshot(new ProviderSnapshot("claude", configured: true, fetchedAt: Now,
-            meters: [new Meter("session", "session", "Session", "5-hour window", 92, resetsAt: Now.AddMinutes(125))]), Now);
+            meters: [new Meter("session", "session", "Session", "5-hour window", 92, resetsAt: Now.AddMinutes(125)),
+                new Meter("weekly_all", "weekly", "Weekly", "All models", 12, resetsAt: Now.AddDays(3))]), Now);
         var vm = new WidgetViewModel([tab]);
         vm.UpdateLayout(300, 300, 16, 12);
+        vm.RefreshStatus(Now);
 
-        Assert.True(vm.ShowLeadHead);
-        Assert.Contains("Session", vm.LeadHeadText);
-        Assert.NotEqual("Session", vm.LeadHeadText); // glyph and word are added at 92%
-        Assert.True(vm.ShowResetLine);
-        Assert.StartsWith("resets in 2h 5m", vm.ResetLineText);
+        Assert.Equal(Now, vm.Now);
+        Assert.True(vm.ShowStatusWord);
+        Assert.True(vm.ShowCountdown);
+        Assert.True(vm.ShowBar);
+        Assert.Equal(2, vm.Gauges.Count);
+
+        var session = vm.Gauges[0];
+        Assert.Equal("Session", session.Caption);
+        Assert.Equal("Critical", session.StatusText);
+        Assert.Equal(GaugeStatus.Severity, session.Status);
+        Assert.Equal(Now.AddMinutes(125), session.ResetsAt);
+        Assert.Equal(TimeSpan.FromHours(5), session.WindowLength);
+        Assert.False(session.LogoInCaption);
+
+        var weekly = vm.Gauges[1];
+        Assert.Equal("Normal", weekly.StatusText);
+        Assert.Equal(TimeSpan.FromDays(7), weekly.WindowLength);
     }
 
     [Fact]
-    public void NormalLead_ShowsPlainTitle()
+    public void Gauges_DropBarThenCountdown_WhenTheWidgetIsShort()
     {
         var vm = new WidgetViewModel([Tab("claude", "Claude", true, 12)]);
-        vm.UpdateLayout(300, 300, 16, 12);
-        Assert.Equal("Session", vm.LeadHeadText);
+
+        vm.UpdateLayout(230, 175, 16, 12);
+        Assert.True(vm.ShowCountdown);
+        Assert.True(vm.ShowBar);
+
+        vm.UpdateLayout(230, 155, 16, 12);
+        Assert.True(vm.ShowCountdown);
+        Assert.False(vm.ShowBar);
+
+        vm.UpdateLayout(230, 145, 16, 12);
+        Assert.False(vm.ShowCountdown);
+        Assert.False(vm.ShowBar);
+        Assert.Equal(2, vm.CaptionLines); // the subtitle outlasts both
+        Assert.False(vm.IsTooSmall);
     }
 
     [Fact]

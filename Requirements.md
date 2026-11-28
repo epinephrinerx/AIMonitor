@@ -359,7 +359,7 @@ permissions และ error propagation ของ OpenAI/Gemini เทียบ�
 
 | | |
 |---|---|
-| สถานะ | ✅ ตกลงแล้ว (ผู้ใช้รับรอง 2026-11-28: "รับรอง") |
+| สถานะ | 🔨 กำลังทำ (ผู้ใช้รับรอง 2026-11-28: "รับรอง") |
 | วันที่ | 2026-11-28 |
 | แตะส่วนไหน | `WidgetWindow.xaml(.cs)` · `WidgetViewModel` · `WidgetLayout` · `GaugeControl` (เพิ่มส่วนแสดงผลแบบเลือกเปิด) · เมนูคลิกขวาของ widget · `SettingsDialog` ส่วน Widget + `AppSettings` (ค่าใหม่หนึ่งค่า) · โลโก้ service จาก `assets/` (`claude Icon.png`, `codex.png`, `antigravity.jpeg`) เป็น resource ของ WPF · `THIRD-PARTY-NOTICES.md` · เทสต์ของ widget และ ScreenEvidence |
 | เกี่ยวกับ | [[R-022]] (หน้าจอต้นแบบ: `D:\Dev\ESP32\AIMonitor\src\ui.cpp`) · PAR-019/PAR-020 (widget เดิม) |
@@ -401,6 +401,11 @@ permissions และ error propagation ของ OpenAI/Gemini เทียบ�
 - [ ] service ที่ไม่มีข้อมูลแสดง `--` กับเหตุผล ไม่มีค่าที่เดาขึ้นมา
 - [ ] ที่ 150×140, 230×175 และ 300×300 ทั้งธีมสว่างและมืด ไม่มีข้อความทับหรือล้นกรอบ (ตรวจด้วยภาพ ScreenEvidence)
 - [ ] build, tests และ format ผ่าน; มีเทสต์ของการเลือกหน้าต่างต่อหน้า การตัดส่วนเมื่อพื้นที่ไม่พอ และรูปแบบนับถอยหลัง
+
+**ข้อยกเว้น workflow (ผู้ใช้ตัดสิน 2026-11-28):** "Claude เขียนเองทั้งหมด" — Coding Owner (Claude Code, Opus 5.5) เขียนและทดสอบเอง ไม่มีผู้ตรวจอิสระ
+
+**ความคืบหน้า:**
+- 2026-11-28 — เฟส 1 (ส่วนที่ใช้ทั้งสองแบบ) บน branch `agent/claude-r025-widget-esp32`: gauge มีกรอบ คำระดับ นับถอยหลัง และแถบเวลา; โลโก้อยู่หน้าชื่อ service ในหัว widget; บรรทัดระดับและบรรทัดรีเซ็ตใต้ gauge เดิมถูกแทนด้วยของในแต่ละ gauge; ตรวจด้วยภาพ ScreenEvidence `widget-*` (ใส่เวลารีเซ็ตให้เฉพาะภาพ widget)
 
 ## R-024 · ชื่อโปรแกรมที่ผู้ใช้เห็นเป็น "AIMonitor"
 

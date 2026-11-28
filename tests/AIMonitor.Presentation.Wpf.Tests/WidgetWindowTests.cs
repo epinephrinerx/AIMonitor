@@ -242,8 +242,11 @@ public sealed class WidgetWindowTests
                     double maxAllowedBottom = window.Height - WidgetLayout.Margin - vm.FooterRowHeight + 0.5;
                     Assert.True(bottomEdge <= maxAllowedBottom);
 
-                    // (e) GaugeControl.ActualHeight == ArcSize + 2 + CaptionLines * LineHeight
-                    double expectedHeight = vm.ArcSize + 2.0 + (vm.CaptionLines * vm.LineHeight);
+                    // (e) GaugeControl.ActualHeight == frame padding + ArcSize + 2 + CaptionLines * LineHeight
+                    //     + (R-025) the countdown line and the time-left bar when the layout kept them
+                    double expectedHeight = (2.0 * WidgetLayout.FramePad) + vm.ArcSize + 2.0 + (vm.CaptionLines * vm.LineHeight)
+                        + (vm.ShowCountdown ? vm.LineHeight : 0.0)
+                        + (vm.ShowBar ? WidgetLayout.BarGap + WidgetLayout.BarHeight : 0.0);
                     Assert.InRange(gauge.ActualHeight, expectedHeight - 0.5, expectedHeight + 0.5);
                 }
 

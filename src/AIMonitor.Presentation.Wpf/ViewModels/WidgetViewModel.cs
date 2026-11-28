@@ -44,11 +44,11 @@ public sealed class WidgetViewModel : ViewModelBase
     private bool _isTooSmall;
     private string _statusText = "";
     private string _emptyMessage = "";
-    private bool _showLeadHead;
-    private string _leadHeadText = "";
-    private Severity _leadSeverity = Severity.Normal;
-    private bool _showResetLine;
-    private string _resetLineText = "";
+    private IReadOnlyList<WidgetGauge> _gauges = [];
+    private DateTimeOffset _now = DateTimeOffset.UtcNow;
+    private bool _showStatusWord;
+    private bool _showCountdown;
+    private bool _showBar;
     private bool _showFooter;
     private bool _canPage;
 
@@ -287,46 +287,39 @@ public sealed class WidgetViewModel : ViewModelBase
         private set => SetProperty(ref _emptyMessage, value);
     }
 
-    /// <summary>Lead window name, with glyph and word once it is no longer normal ("⚠ Session High").</summary>
-    public string LeadHeadText
+    /// <summary>
+    /// R-025: what the framed gauges draw, one per shown window. Each carries its own state word and reset time,
+    /// which replace the single severity and reset lines the widget had under the gauges.
+    /// </summary>
+    public IReadOnlyList<WidgetGauge> Gauges
     {
-        get => _leadHeadText;
-        private set => SetProperty(ref _leadHeadText, value);
+        get => _gauges;
+        private set => SetProperty(ref _gauges, value);
     }
 
-    public Severity LeadSeverity
+    /// <summary>The clock the countdowns and time-left bars are drawn against; moved about once a second.</summary>
+    public DateTimeOffset Now
     {
-        get => _leadSeverity;
-        private set
-        {
-            if (SetProperty(ref _leadSeverity, value))
-            {
-                OnPropertyChanged(nameof(LeadHeadBrush));
-            }
-        }
+        get => _now;
+        private set => SetProperty(ref _now, value);
     }
 
-    /// <summary>Ink for a normal lead window, the traffic-light colour otherwise.</summary>
-    public Brush LeadHeadBrush => _leadSeverity == Severity.Normal
-        ? (System.Windows.Application.Current?.Resources["TextSecondaryBrush"] as Brush ?? System.Windows.Media.Brushes.Gray)
-        : AIMonitor.Presentation.Wpf.Theme.ThemeManager.SeverityBrush(_leadSeverity);
-
-    public bool ShowLeadHead
+    public bool ShowStatusWord
     {
-        get => _showLeadHead;
-        private set => SetProperty(ref _showLeadHead, value);
+        get => _showStatusWord;
+        private set => SetProperty(ref _showStatusWord, value);
     }
 
-    public string ResetLineText
+    public bool ShowCountdown
     {
-        get => _resetLineText;
-        private set => SetProperty(ref _resetLineText, value);
+        get => _showCountdown;
+        private set => SetProperty(ref _showCountdown, value);
     }
 
-    public bool ShowResetLine
+    public bool ShowBar
     {
-        get => _showResetLine;
-        private set => SetProperty(ref _showResetLine, value);
+        get => _showBar;
+        private set => SetProperty(ref _showBar, value);
     }
 
     /// <summary>
@@ -381,7 +374,9 @@ public sealed class WidgetViewModel : ViewModelBase
             .Where(HasValue)
             .ToList() ?? [];
 
-        StatusText = FormatStatus(currentProvider?.LastUpdated, now ?? DateTimeOffset.UtcNow);
+        var clock = now ?? DateTimeOffset.UtcNow;
+        Now = clock;
+        StatusText = FormatStatus(currentProvider?.LastUpdated, clock);
         var hasStatus = !string.IsNullOrEmpty(StatusText);
 
         var layout = WidgetLayout.Compute(
@@ -390,12 +385,20 @@ public sealed class WidgetViewModel : ViewModelBase
             validMeters.Count,
             _lastHeaderHeight,
             _lastLineHeight,
-            hasStatus);
+            hasStatus,
+            framed: true);
 
         var newVisibleMeters = validMeters.Take(layout.Count).ToList();
         if (!VisibleMeters.SequenceEqual(newVisibleMeters, ReferenceEqualityComparer.Instance))
         {
             VisibleMeters = newVisibleMeters;
+        }
+
+        var providerId = currentProvider?.ProviderId ?? "";
+        var gauges = newVisibleMeters.Select(m => WidgetGauges.ForWindow(providerId, m, stale: false)).ToList();
+        if (!Gauges.SequenceEqual(gauges))
+        {
+            Gauges = gauges;
         }
 
         Cell = layout.Cell;
@@ -404,6 +407,9 @@ public sealed class WidgetViewModel : ViewModelBase
         ShowSubtitle = layout.CaptionLines == 2;
         InlineValue = layout.InlineValue;
         IsTooSmall = layout.TooSmall;
+        ShowStatusWord = layout.ShowStatusWord;
+        ShowCountdown = layout.ShowCountdown;
+        ShowBar = layout.ShowBar;
 
         LineHeight = _lastLineHeight;
         HeaderHeight = _lastHeaderHeight;
@@ -417,43 +423,22 @@ public sealed class WidgetViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Decides which of the lines under the gauges still fit. Each is dropped rather than overprinted:
-    /// head line, then reset line, then the footer, in that order of importance (1.3.3 <c>paintEvent</c>).
+    /// Shows the "updated … ago" footer when it fits under the gauges; it is dropped rather than overprinted
+    /// (1.3.3 <c>paintEvent</c>). The gauges carry their own state word and countdown (R-025).
     /// </summary>
     private void PlaceCaptionLines(WidgetLayoutResult layout, IReadOnlyList<MeterDisplayItem> shown, bool hasStatus)
     {
         if (shown.Count == 0 || layout.TooSmall)
         {
-            ShowLeadHead = false;
-            ShowResetLine = false;
             ShowFooter = hasStatus && !layout.TooSmall && shown.Count == 0;
             return;
         }
 
         var line = _lastLineHeight;
-        var y = WidgetLayout.Margin + _lastHeaderHeight + 5.0;
-        var labelBlock = line * layout.CaptionLines + 3.0;
-        var cursor = y + layout.Arc + 2.0 + labelBlock + 4.0;
+        var top = WidgetLayout.Margin + _lastHeaderHeight + 5.0;
+        var bottom = top + Controls.GaugeControl.WidgetCellHeight(layout.Arc, layout.CaptionLines, line, layout.ShowCountdown, layout.ShowBar);
         var footerTop = _lastHeight - WidgetLayout.Margin - (hasStatus ? line : 0.0);
-
-        var lead = shown.FirstOrDefault(m => m.IsFiveHour) ?? shown[0];
-        LeadSeverity = lead.Severity;
-        var (glyph, word) = SeverityLabels.Describe(lead.Severity);
-        LeadHeadText = lead.Severity == Severity.Normal ? lead.Title : $"{glyph} {lead.Title} {word}";
-        ShowLeadHead = cursor + line <= footerTop;
-        if (ShowLeadHead)
-        {
-            cursor += line;
-        }
-
-        ResetLineText = lead.ResetCompact;
-        ShowResetLine = !string.IsNullOrEmpty(ResetLineText) && cursor + line <= footerTop;
-        if (ShowResetLine)
-        {
-            cursor += line;
-        }
-
-        ShowFooter = hasStatus && cursor <= footerTop;
+        ShowFooter = hasStatus && bottom <= footerTop;
     }
 
     internal static string FormatStatus(DateTimeOffset? lastUpdated, DateTimeOffset now)

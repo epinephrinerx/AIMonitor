@@ -151,6 +151,16 @@ internal static class Program
 
             usageMain.RequestExplicitExit();
 
+            // R-025: the widget draws a countdown and a time-left bar per gauge, so its renders get reset times
+            // (the paired dashboard renders above keep the 1.3.3 fixture as it is).
+            foreach (var tab in vm.ProviderTabs)
+            {
+                if (fixture.Providers.FirstOrDefault(p => p.Id == tab.ProviderId) is { } provider)
+                {
+                    tab.UpdateFromSnapshot(Snapshot(provider, fixture, now));
+                }
+            }
+
             foreach (var size in new[] { (230d, 175d), (300d, 300d), (150d, 140d) })
             {
                 var widgetVm = new WidgetViewModel(vm.ProviderTabs);
@@ -233,9 +243,16 @@ internal static class Program
         }
     }
 
-    private static ProviderSnapshot Snapshot(ProviderFixture p, Fixture fixture) => new(
+    /// <summary>
+    /// <paramref name="resetsFrom"/> gives every window a reset time (sessions 2h 05m 09s on, weekly windows
+    /// 3d 04h 12m on); without it the fixture has none, as the paired 1.3.3 renders expect.
+    /// </summary>
+    private static ProviderSnapshot Snapshot(ProviderFixture p, Fixture fixture, DateTimeOffset? resetsFrom = null) => new(
         p.Id, configured: true,
-        meters: p.Meters.Select(m => new Meter(m.Kind, m.Key, m.Title, m.Subtitle, m.Percent)).ToArray(),
+        meters: p.Meters.Select(m => new Meter(m.Kind, m.Key, m.Title, m.Subtitle, m.Percent,
+            resetsAt: resetsFrom is DateTimeOffset from
+                ? from + (m.Kind == "session" ? new TimeSpan(2, 5, 9) : new TimeSpan(3, 4, 12, 30))
+                : null)).ToArray(),
         stats: p.Id == "agy" ? [] : fixture.Stats.Select(s => new Stat(s.Label, s.Value)).Concat(p.Id == "openai"
             ? [new Stat("Plan", "Plus", "ChatGPT plan"), new Stat("Credits", "150", "Workspace credits"),
                 new Stat("Rate limit resets", "2", "Next known expiry: 2026-10-20 18:00:00Z"), new Stat("Current streak", "8 days")]

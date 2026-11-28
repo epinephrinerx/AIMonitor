@@ -9,7 +9,10 @@ public readonly record struct WidgetLayoutResult(
     int CaptionLines,
     bool InlineValue,
     bool TooSmall,
-    double Cell);
+    double Cell,
+    bool ShowStatusWord = false,
+    bool ShowCountdown = false,
+    bool ShowBar = false);
 
 /// <summary>
 /// Pure layout calculation logic for the compact floating widget,
@@ -31,9 +34,25 @@ public static class WidgetLayout
     public const double DefaultHeight = 175.0;
     public const double ResizeMargin = 7.0;
 
+    /// <summary>R-025: space between a gauge's frame and its contents, on every side.</summary>
+    public const double FramePad = 5.0;
+
+    /// <summary>R-025: the time-left bar under the countdown and the gap above it.</summary>
+    public const double BarHeight = 4.0;
+    public const double BarGap = 3.0;
+
+    /// <summary>R-025: the smallest arc that still has room for the state word under the percentage.</summary>
+    public const double StatusWordMin = 52.0;
+
     /// <summary>
     /// Computes gauge layout based on widget dimensions, available meters, and font metrics.
     /// Following 1.3.3 paintEvent strictly: gauge count is determined solely by width.
+    /// <para>
+    /// <paramref name="framed"/> lays out the R-025 gauge: a frame around each one, and under the caption a countdown
+    /// line and a time-left bar. When height runs short they go first, the bar and then the countdown, before the
+    /// subtitle; the state word inside the arc goes when the arc gets too small for it. None of this changes the
+    /// gauge count, which still follows the width (the frame padding is part of each cell).
+    /// </para>
     /// </summary>
     public static WidgetLayoutResult Compute(
         double width,
@@ -41,7 +60,8 @@ public static class WidgetLayout
         int meterCount,
         double headerHeight,
         double lineHeight,
-        bool hasStatus)
+        bool hasStatus,
+        bool framed = false)
     {
         if (meterCount <= 0)
         {
@@ -51,25 +71,43 @@ public static class WidgetLayout
         double y = Margin + headerHeight + 5.0;
         double contentWidth = width - (2.0 * Margin);
         double footer = hasStatus ? lineHeight + 4.0 : 0.0;
+        double pad = framed ? 2.0 * FramePad : 0.0;
 
         // Gauge count is decided by width alone; height must NEVER reduce count.
         int count = meterCount;
-        while (count > 1 && (contentWidth - (Gap * (count - 1))) / count < ArcMin)
+        while (count > 1 && ((contentWidth - (Gap * (count - 1))) / count) - pad < ArcMin)
         {
             count--;
         }
 
-        double byWidth = (contentWidth - (Gap * (count - 1))) / count;
-        double room = height - y - Margin - footer;
+        double byWidth = ((contentWidth - (Gap * (count - 1))) / count) - pad;
+        double room = height - y - Margin - footer - pad;
         int captionLines = 2;
-        double labelBlock = (lineHeight * captionLines) + 3.0;
+        bool countdown = framed;
+        bool bar = framed;
+        double labelBlock = LabelBlock(lineHeight, captionLines, countdown, bar);
         double arc = Math.Min(ArcMax, Math.Min(byWidth, room - labelBlock));
+
+        // R-025: the bar, then the countdown, give way before the subtitle does.
+        if (arc < ArcMin && bar)
+        {
+            bar = false;
+            labelBlock = LabelBlock(lineHeight, captionLines, countdown, bar);
+            arc = Math.Min(ArcMax, Math.Min(byWidth, room - labelBlock));
+        }
+
+        if (arc < ArcMin && countdown)
+        {
+            countdown = false;
+            labelBlock = LabelBlock(lineHeight, captionLines, countdown, bar);
+            arc = Math.Min(ArcMax, Math.Min(byWidth, room - labelBlock));
+        }
 
         // Subtitle is sacrificed first if vertical room is tight; title is never dropped.
         if (arc < ArcMin && captionLines > 1)
         {
             captionLines = 1;
-            labelBlock = (lineHeight * captionLines) + 3.0;
+            labelBlock = LabelBlock(lineHeight, captionLines, countdown, bar);
             arc = Math.Min(ArcMax, Math.Min(byWidth, room - labelBlock));
         }
 
@@ -89,15 +127,24 @@ public static class WidgetLayout
         bool inlineValue = arc >= InlineValueMin;
         double cell = (contentWidth - (Gap * (count - 1))) / count;
 
-        return new WidgetLayoutResult(count, arc, captionLines, inlineValue, tooSmall, cell);
+        return new WidgetLayoutResult(
+            count, arc, captionLines, inlineValue, tooSmall, cell,
+            ShowStatusWord: framed && !tooSmall && arc >= StatusWordMin,
+            ShowCountdown: countdown && !tooSmall,
+            ShowBar: bar && !tooSmall);
     }
+
+    /// <summary>Height under the arc: caption lines, then (R-025) the countdown line and the bar.</summary>
+    internal static double LabelBlock(double lineHeight, int captionLines, bool countdown, bool bar) =>
+        (lineHeight * captionLines) + 3.0 + (countdown ? lineHeight : 0.0) + (bar ? BarGap + BarHeight : 0.0);
 
     /// <summary>
     /// Calculates the minimum useful height for the widget based on font metrics.
-    /// Margin + headerHeight + 5 + ArcFloor + lineHeight + 3 + lineHeight + 4 + Margin + 1.
+    /// Margin + headerHeight + 5 + ArcFloor + lineHeight + 3 + lineHeight + 4 + Margin + 1, plus (R-025) the
+    /// padding of the gauge frame above and below.
     /// </summary>
     public static double MinimumUsefulHeight(double headerHeight, double lineHeight) =>
-        Margin + headerHeight + 5.0 + ArcFloor + lineHeight + 3.0 + lineHeight + 4.0 + Margin + 1.0;
+        Margin + headerHeight + 5.0 + ArcFloor + lineHeight + 3.0 + lineHeight + 4.0 + Margin + 1.0 + (2.0 * FramePad);
 
     /// <summary>
     /// Clamps widget dimensions to [MinWidth, MaxEdge] and [effectiveMinH, MaxEdge]

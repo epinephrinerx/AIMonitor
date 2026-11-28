@@ -56,6 +56,11 @@
                             Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextSecondaryBrush}"
                             FontSize="16" FontWeight="Bold" Cursor="Hand" Padding="5,0" ToolTip="Next service" />
                 </StackPanel>
+                <!-- R-025: the service logo in front of its name -->
+                <controls:ServiceLogoView DockPanel.Dock="Left" Width="{Binding HeaderHeight}" Height="{Binding HeaderHeight}"
+                                          Margin="0,0,5,0" VerticalAlignment="Center"
+                                          ProviderId="{Binding CurrentProvider.ProviderId}"
+                                          ServiceName="{Binding CurrentProvider.DisplayName}" />
                 <TextBlock Text="{Binding CurrentProvider.DisplayName}" FontWeight="SemiBold" FontSize="13"
                            Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
             </DockPanel>
@@ -103,7 +108,7 @@
 
                 <StackPanel VerticalAlignment="Top">
                 <ItemsControl x:Name="MetersItemsControl"
-                              ItemsSource="{Binding VisibleMeters}"
+                              ItemsSource="{Binding Gauges}"
                               HorizontalAlignment="Stretch"
                               VerticalAlignment="Top">
                     <ItemsControl.Style>
@@ -128,11 +133,16 @@
                     </ItemsControl.ItemContainerStyle>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <controls:GaugeControl Value="{Binding Value}"
+                            <controls:GaugeControl Gauge="{Binding}"
+                                                   Value="{Binding Value}"
                                                    ValueText="{Binding ValueText}"
-                                                   Title="{Binding Title}"
-                                                   Subtitle="{Binding Subtitle}"
+                                                   Title="{Binding Caption}"
+                                                   Subtitle="{Binding SubCaption}"
                                                    Severity="{Binding Severity}"
+                                                   Now="{Binding DataContext.Now, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                                   ShowStatusWord="{Binding DataContext.ShowStatusWord, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                                   ShowCountdown="{Binding DataContext.ShowCountdown, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                                   ShowBar="{Binding DataContext.ShowBar, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                                    Width="{Binding DataContext.Cell, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                                    CaptionLines="{Binding DataContext.CaptionLines, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                                    ArcSize="{Binding DataContext.ArcSize, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
@@ -144,12 +154,6 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                    <TextBlock x:Name="LeadHeadTextBlock" Text="{Binding LeadHeadText}" FontSize="10" Margin="0,4,0,0"
-                               Foreground="{Binding LeadHeadBrush}" TextTrimming="CharacterEllipsis"
-                               Visibility="{Binding ShowLeadHead, Converter={StaticResource BoolToVisibility}}" />
-                    <TextBlock x:Name="ResetLineTextBlock" Text="{Binding ResetLineText}" FontSize="10"
-                               Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis"
-                               Visibility="{Binding ShowResetLine, Converter={StaticResource BoolToVisibility}}" />
                 </StackPanel>
             </Grid>
 

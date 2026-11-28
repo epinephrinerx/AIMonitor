@@ -196,12 +196,13 @@ public class WidgetLayoutTests
         const double header = 15.0;
         const double line = 12.0;
 
-        // Margin (11) + header (15) + 5 + ArcFloor (28) + line (12) + 3 + line (12) + 4 + Margin (11) + 1 = 102.0
-        const double expected = 11.0 + header + 5.0 + 28.0 + line + 3.0 + line + 4.0 + 11.0 + 1.0;
+        // Margin (11) + header (15) + 5 + ArcFloor (28) + line (12) + 3 + line (12) + 4 + Margin (11) + 1
+        // + R-025 frame padding above and below (2 × 5) = 112.0
+        const double expected = 11.0 + header + 5.0 + 28.0 + line + 3.0 + line + 4.0 + 11.0 + 1.0 + 10.0;
         var actual = WidgetLayout.MinimumUsefulHeight(header, line);
 
         Assert.Equal(expected, actual);
-        Assert.Equal(102.0, actual);
+        Assert.Equal(112.0, actual);
     }
 
     [Fact]
