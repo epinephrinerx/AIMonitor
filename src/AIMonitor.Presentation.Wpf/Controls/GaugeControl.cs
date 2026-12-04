@@ -276,6 +276,122 @@ public sealed class GaugeControl : FrameworkElement
         return new DashboardTextLayout(maxTextWidth, captionLines);
     }
 
+    /// <summary>
+    /// R-026 E18: the width a caption of <paramref name="textHeight"/> has between the two ends of the ring. The ring is
+    /// open at the bottom (its ends sit 0.643 radius below the centre), so the room is the chord at the lowest ring row
+    /// the caption reaches, less the stroke, and 4 px of air.
+    /// </summary>
+    internal static double ComputeCaptionFreeWidth(double radius, double strokeThickness, double captionOffset, double textHeight)
+    {
+        double r = NonNegative(radius);
+        double endDrop = r * Math.Sin(40.0 * Math.PI / 180.0);
+        double drop = Math.Min(NonNegative(captionOffset) + NonNegative(textHeight), endDrop);
+        double half = Math.Sqrt(Math.Max(0.0, (r * r) - (drop * drop))) - (NonNegative(strokeThickness) / 2.0);
+        return Math.Max(1.0, (2.0 * half) - 4.0);
+    }
+
+    /// <summary>
+    /// R-026 E18b: the free width for caption line <paramref name="line"/> (0-based): the chord between the ring ends
+    /// at that line's own ink rows when the line reaches the ring, otherwise the whole text width.
+    /// </summary>
+    internal static double CaptionLineWidth(double radius, double strokeThickness, double captionOffset, double lineHeight, int line, double maxTextWidth)
+    {
+        double r = NonNegative(radius);
+        double endDrop = r * Math.Sin(40.0 * Math.PI / 180.0);
+        double top = NonNegative(captionOffset) + (line * NonNegative(lineHeight)) + (0.2 * NonNegative(lineHeight));
+        if (top >= endDrop + (NonNegative(strokeThickness) / 2.0))
+        {
+            return maxTextWidth;
+        }
+
+        return Math.Min(maxTextWidth, ComputeCaptionFreeWidth(r, strokeThickness, top, 0.6 * NonNegative(lineHeight)));
+    }
+
+    /// <summary>Greedy word wrap; the text that does not fit in <paramref name="widths"/>.Length lines goes to the last one.</summary>
+    private static List<string> WrapWords(string text, double[] widths, Func<string, double> measure)
+    {
+        var lines = new List<string>();
+        var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var current = "";
+        var index = 0;
+        for (var w = 0; w < words.Length; w++)
+        {
+            var candidate = current.Length == 0 ? words[w] : current + " " + words[w];
+            if (current.Length == 0 || index >= widths.Length - 1 || measure(candidate) <= widths[index])
+            {
+                current = candidate;
+                continue;
+            }
+
+            lines.Add(current);
+            index++;
+            current = words[w];
+        }
+
+        lines.Add(current);
+        return lines;
+    }
+
+    private void DrawDashboardCaption(
+        DrawingContext dc, string captionText, FormattedText natural, Typeface typeface, double fontSize, Brush brush,
+        Point center, double radius, double stroke, double captionTop, DashboardTextLayout layout)
+    {
+        var pixelsPerDip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        FormattedText Make(string text) => new(
+            text, CultureInfo.CurrentCulture, System.Windows.FlowDirection.LeftToRight, typeface, fontSize, brush, pixelsPerDip);
+        double Measure(string text) => Make(text).Width;
+
+        var lineHeight = natural.Height;
+        var offset = radius * CaptionOffsetFactor;
+        var lineCount = Math.Max(1, layout.CaptionMaxLines);
+        var free = new double[lineCount];
+        for (var i = 0; i < lineCount; i++)
+        {
+            free[i] = CaptionLineWidth(radius, stroke, offset, lineHeight, i, layout.MaxTextWidth);
+        }
+
+        // The layout as it has always been: a single line, or wrapped to the text width. Kept when nothing in it
+        // reaches the ring, so such captions render exactly as before.
+        var legacy = natural.Width <= layout.MaxTextWidth
+            ? [captionText]
+            : WrapWords(captionText, Enumerable.Repeat(layout.MaxTextWidth, lineCount).ToArray(), Measure);
+        var legacyFits = legacy.Count <= lineCount && legacy.Select((l, i) => Measure(l) <= free[i]).All(ok => ok);
+        if (legacyFits)
+        {
+            if (natural.Width <= layout.MaxTextWidth)
+            {
+                dc.DrawText(natural, new Point(center.X - natural.Width / 2.0, captionTop));
+                return;
+            }
+
+            natural.MaxTextWidth = layout.MaxTextWidth;
+            natural.MaxLineCount = layout.CaptionMaxLines;
+            natural.Trimming = TextTrimming.CharacterEllipsis;
+            natural.TextAlignment = TextAlignment.Center;
+            dc.DrawText(natural, new Point(4.0, captionTop));
+            return;
+        }
+
+        var lines = WrapWords(captionText, free, Measure);
+        for (var i = 0; i < lines.Count && i < lineCount; i++)
+        {
+            var line = Make(lines[i]);
+            var top = captionTop + (i * lineHeight);
+            if (line.Width <= free[i])
+            {
+                dc.DrawText(line, new Point(center.X - line.Width / 2.0, top));
+                continue;
+            }
+
+            // The text that still does not fit: this line takes what is left, trimmed with an ellipsis.
+            line.MaxTextWidth = free[i];
+            line.MaxLineCount = 1;
+            line.Trimming = TextTrimming.CharacterEllipsis;
+            line.TextAlignment = TextAlignment.Center;
+            dc.DrawText(line, new Point(center.X - free[i] / 2.0, top));
+        }
+    }
+
     internal static string FormatCaptionText(string title, string valueText, bool showInlineValue)
     {
         if (showInlineValue)
@@ -445,20 +561,9 @@ public sealed class GaugeControl : FrameworkElement
 
         if (titleFormatted is not null)
         {
-            if (titleFormatted.Width <= layout.MaxTextWidth)
-            {
-                // D8: a caption that fits on one line keeps the legacy draw call exactly.
-                dc.DrawText(titleFormatted, new Point(center.X - titleFormatted.Width / 2.0, captionTop));
-            }
-            else
-            {
-                // R-018 G1: wrap to at most the allowed line count, trim the rest, centred at x = 4.
-                titleFormatted.MaxTextWidth = layout.MaxTextWidth;
-                titleFormatted.MaxLineCount = layout.CaptionMaxLines;
-                titleFormatted.Trimming = TextTrimming.CharacterEllipsis;
-                titleFormatted.TextAlignment = TextAlignment.Center;
-                dc.DrawText(titleFormatted, new Point(4.0, captionTop));
-            }
+            DrawDashboardCaption(
+                dc, captionText, titleFormatted, typeface, Math.Max(10, radius * 0.24), textPrimaryBrush,
+                center, radius, strokeThickness, captionTop, layout);
         }
 
         // Subtitle text (e.g. Resets in 2h) - only if ShowSubtitle is true

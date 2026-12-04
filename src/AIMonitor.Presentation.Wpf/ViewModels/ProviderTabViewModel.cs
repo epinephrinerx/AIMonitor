@@ -10,6 +10,9 @@ public sealed class MeterDisplayItem : ViewModelBase
 {
     public string Title { get; init; } = "";
 
+    /// <summary>R-027: stands in for a service with nothing to show on a quota page; not a reading.</summary>
+    internal bool IsPlaceholder { get; init; }
+
     /// <summary>The dashboard card's label: <see cref="Title"/> without the "Section · " prefix its
     /// section heading already shows. Widget and tray keep the full <see cref="Title"/>.</summary>
     public string GaugeTitle
@@ -57,6 +60,9 @@ public sealed record MeterSection(string Heading, IReadOnlyList<MeterDisplayItem
 {
     /// <summary>True when the section wraps to more than one row (I11).</summary>
     public bool HasMultipleRows => Meters.Count > Columns;
+
+    /// <summary>The service this section belongs to on a quota page (R-027), for its logo; empty otherwise.</summary>
+    public string ProviderId { get; init; } = "";
 }
 
 /// <summary>A plain numeric readout shown in the stats row under the gauges.</summary>
@@ -98,6 +104,28 @@ public sealed class ProviderTabViewModel : ViewModelBase
     private DateTimeOffset? _lastUpdated;
     private AgentUsageSummary? _agentUsage;
     private bool _baseShowSupplementary;
+
+    private bool _updatingFromSnapshot;
+
+    /// <summary>R-027: a page of the by-quota view (Session, Weekly, Other) rather than one service.</summary>
+    public bool IsQuotaPage { get; init; }
+
+    /// <summary>Raised when the meters, the set-up state or the error change (once per snapshot); feeds the quota pages.</summary>
+    internal event Action? QuotaInputsChanged;
+
+    internal void SetQuotaSections(IReadOnlyList<MeterSection> sections)
+    {
+        MeterColumns = sections.Count > 0 ? sections[0].Columns : 0;
+        MeterSections = sections;
+    }
+
+    private void RaiseQuotaInputsChanged()
+    {
+        if (!_updatingFromSnapshot)
+        {
+            QuotaInputsChanged?.Invoke();
+        }
+    }
 
     public ProviderTabViewModel(string providerId, string displayName)
     {
@@ -176,7 +204,13 @@ public sealed class ProviderTabViewModel : ViewModelBase
     public bool ShowSetupCard
     {
         get => _showSetupCard;
-        private set => SetProperty(ref _showSetupCard, value);
+        private set
+        {
+            if (SetProperty(ref _showSetupCard, value))
+            {
+                RaiseQuotaInputsChanged();
+            }
+        }
     }
 
     /// <summary>True once the service is set up (connected, limited or expired).</summary>
@@ -235,6 +269,7 @@ public sealed class ProviderTabViewModel : ViewModelBase
             if (SetProperty(ref _meters, value))
             {
                 MeterSections = BuildSections(value);
+                RaiseQuotaInputsChanged();
             }
         }
     }
@@ -386,6 +421,7 @@ public sealed class ProviderTabViewModel : ViewModelBase
             if (SetProperty(ref _errorMessage, value))
             {
                 OnPropertyChanged(nameof(HasError));
+                RaiseQuotaInputsChanged();
             }
         }
     }
@@ -622,6 +658,20 @@ public sealed class ProviderTabViewModel : ViewModelBase
     public void UpdateFromSnapshot(ProviderSnapshot snapshot, DateTimeOffset? now = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        _updatingFromSnapshot = true;
+        try
+        {
+            UpdateFromSnapshotCore(snapshot, now);
+        }
+        finally
+        {
+            _updatingFromSnapshot = false;
+            QuotaInputsChanged?.Invoke();
+        }
+    }
+
+    private void UpdateFromSnapshotCore(ProviderSnapshot snapshot, DateTimeOffset? now)
+    {
         var reference = now ?? DateTimeOffset.UtcNow;
 
         if (snapshot.Detection is not null)

@@ -118,6 +118,14 @@ public sealed class ServiceLogoView : FrameworkElement
         DependencyProperty.Register(nameof(ServiceName), typeof(string), typeof(ServiceLogoView),
             new FrameworkPropertyMetadata("", FrameworkPropertyMetadataOptions.AffectsRender));
 
+    public ServiceLogoView()
+    {
+        Loaded += (_, _) => Theme.ThemeManager.Instance.ThemeChanged += OnThemeChanged;
+        Unloaded += (_, _) => Theme.ThemeManager.Instance.ThemeChanged -= OnThemeChanged;
+    }
+
+    private void OnThemeChanged() => Dispatcher.InvokeAsync(InvalidateVisual);
+
     public string ProviderId
     {
         get => (string)GetValue(ProviderIdProperty);

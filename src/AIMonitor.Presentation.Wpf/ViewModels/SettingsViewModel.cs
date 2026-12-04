@@ -27,6 +27,7 @@ public sealed class SettingsViewModel : ViewModelBase
     private bool _widgetPagesByQuota;
     private string _meterStyle;
     private string _gaugeSize;
+    private string _mainView;
     private int _chartRangeDays;
     private WindowSizeOption _selectedWindowSize;
 
@@ -80,6 +81,7 @@ public sealed class SettingsViewModel : ViewModelBase
         _widgetPagesByQuota = _entrySettings.WidgetPages == AppSettings.WidgetPagesByQuota;
         _meterStyle = _entrySettings.MeterStyle;
         _gaugeSize = _entrySettings.GaugeSize;
+        _mainView = _entrySettings.MainView;
         _chartRangeDays = _entrySettings.ChartRangeDays;
         _selectedWindowSize = WindowSizeOption.FromSize(_entrySettings.DashboardWidth, _entrySettings.DashboardHeight);
 
@@ -345,6 +347,19 @@ public sealed class SettingsViewModel : ViewModelBase
         }
     }
 
+    /// <summary>R-027: "service" or "quota", previewed live.</summary>
+    public string MainView
+    {
+        get => _mainView;
+        set
+        {
+            if (SetProperty(ref _mainView, value))
+            {
+                ApplyPreview();
+            }
+        }
+    }
+
     public int ChartRangeDays
     {
         get => _chartRangeDays;
@@ -398,6 +413,7 @@ public sealed class SettingsViewModel : ViewModelBase
             WidgetPages = WidgetPages,
             MeterStyle = MeterStyle,
             GaugeSize = GaugeSize,
+            MainView = MainView,
             DashboardWidth = SelectedWindowSize.Width,
             DashboardHeight = SelectedWindowSize.Height,
             AgentBudgets = BuildBudgetsFromRows()
@@ -437,6 +453,7 @@ public sealed class SettingsViewModel : ViewModelBase
                 WidgetPages = WidgetPages,
                 MeterStyle = MeterStyle,
                 GaugeSize = GaugeSize,
+                MainView = MainView,
                 ChartRangeDays = ChartRangeDays,
                 DashboardWidth = SelectedWindowSize.Width,
                 DashboardHeight = SelectedWindowSize.Height,
@@ -504,6 +521,7 @@ public sealed class SettingsViewModel : ViewModelBase
             WidgetPages = _entrySettings.WidgetPages,
             MeterStyle = _entrySettings.MeterStyle,
             GaugeSize = _entrySettings.GaugeSize,
+            MainView = _entrySettings.MainView,
             DashboardWidth = _entrySettings.DashboardWidth,
             DashboardHeight = _entrySettings.DashboardHeight,
             AgentBudgets = _entrySettings.AgentBudgets

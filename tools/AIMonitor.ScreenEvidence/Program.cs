@@ -85,6 +85,45 @@ internal static class Program
             vm.ApplyAppearance(AppSettings.MeterStyleGauge, AppSettings.GaugeSizeLarge);
             vm.SelectedTab = selectedBefore;
 
+            // R-027: the main window by quota type. The view and the selection go back afterwards so every render
+            // below stays as it was.
+            vm.ApplyView(AppSettings.MainViewByQuota);
+            vm.SelectedTabItem = vm.SessionPage;
+            Capture(main, $"dashboard-quota-session-{theme}");
+            vm.SelectedTabItem = vm.WeeklyPage;
+            Capture(main, $"dashboard-quota-weekly-{theme}");
+            vm.ApplyAppearance(AppSettings.MeterStyleGauge, AppSettings.GaugeSizeSmall);
+            Capture(main, $"dashboard-quota-weekly-small-{theme}");
+            vm.ApplyAppearance(AppSettings.MeterStyleBar, AppSettings.GaugeSizeLarge);
+            vm.SelectedTabItem = vm.SessionPage;
+            Capture(main, $"dashboard-quota-session-bar-{theme}");
+            vm.ApplyAppearance(AppSettings.MeterStyleGauge, AppSettings.GaugeSizeLarge);
+            vm.ApplyView(AppSettings.MainViewByService);
+            vm.SelectedTab = selectedBefore;
+
+            // R-027 E5/E13: a service that fails but still has readings (long error in the section heading, at the
+            // smallest window), and a quota page before any reading arrived. Own view models, so nothing above moves.
+            var quotaNow = DateTimeOffset.Now;
+            var errorSettings = settings with { MainView = AppSettings.MainViewByQuota };
+            using var errorSession = new SettingsSession(new MemorySettings(errorSettings), errorSettings);
+            var errorVm = new MainWindowViewModel(coordinator, errorSession);
+            errorVm.ClaudeTab.UpdateFromSnapshot(new ProviderSnapshot("claude", configured: true,
+                error: "Rate limited by the service, retry in a few minutes (HTTP 429 from the usage endpoint)",
+                meters: [new Meter("session", "s", "Session", "5-hour window", 61.0, Severity.Normal, quotaNow + new TimeSpan(2, 5, 9)),
+                    new Meter("weekly", "w", "Weekly", "All models", 83.0, Severity.High, quotaNow + new TimeSpan(3, 4, 0, 0))]), quotaNow);
+            errorVm.ApplyView(AppSettings.MainViewByQuota);
+            var errorMain = new MainWindow(errorVm, errorSession) { Width = 300, Height = 320 };
+            Capture(errorMain, $"dashboard-quota-error-{theme}");
+            errorMain.Width = 1120;
+            errorMain.Height = 820;
+            Capture(errorMain, $"dashboard-quota-error-wide-{theme}");
+            errorMain.RequestExplicitExit();
+
+            var emptyVm = new MainWindowViewModel(coordinator, errorSession);
+            var emptyMain = new MainWindow(emptyVm, errorSession) { Width = 1120, Height = 820 };
+            Capture(emptyMain, $"dashboard-quota-empty-{theme}");
+            emptyMain.RequestExplicitExit();
+
             var detailTab = vm.ProviderTabs.Single(t => t.ProviderId == "openai");
             detailTab.UpdateFromSnapshot(new ProviderSnapshot("openai", true,
                 stats: [new Stat("A long workspace bucket · Plan", "Business", "Reported by Codex"),

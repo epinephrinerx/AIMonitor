@@ -8,7 +8,8 @@ namespace AIMonitor.Presentation.Wpf;
 /// Conforms to PAR-027 and 1.3.3 parity:
 /// - Invokes theme callback on first apply and when theme changes thereafter.
 /// - Forwards settings to WidgetViewModel on every apply.
-/// - Forwards the meter style and gauge size to the main window on every apply (R-026, R-028).
+/// - Forwards the meter style and gauge size to the main window on every apply (R-026, R-028),
+///   and the main window view (by service or by quota type, R-027).
 /// - Invokes dashboard resize callback when dimensions change (including back to (0, 0)).
 /// </summary>
 public sealed class AppearanceApplier
@@ -49,6 +50,7 @@ public sealed class AppearanceApplier
         }
 
         _mainViewModel?.ApplyAppearance(settings.MeterStyle, settings.GaugeSize);
+        _mainViewModel?.ApplyView(settings.MainView);
         _widget?.ApplySettings(settings);
 
         var currentSize = (settings.DashboardWidth, settings.DashboardHeight);
