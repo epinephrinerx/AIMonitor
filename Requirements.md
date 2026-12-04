@@ -355,6 +355,43 @@ permissions และ error propagation ของ OpenAI/Gemini เทียบ�
 - 2026-10-15 — ปรับปรุงคำแนะนำ login ใน `ProviderMeta.OpenAi.SetupHint` และ `OpenAiLiveQuotaClient.SetupHint`; ซิงก์ assertion ใน `ProviderMetaTests`; ผ่าน `dotnet build` (0 warnings/errors), `dotnet format` (สะอาด) และ `dotnet test` (1,403 passed ครบถ้วน); สรุปข้อมูลเพิ่มเติมที่พร้อมแสดงผลใน `Docs/HANDOFF_R008.md`
 - 2026-10-16 — ผู้ใช้ตรวจคำแนะนำ login ใน UI จริงแล้วผ่าน
 
+## R-030 · ออก AIMonitor ใน Microsoft Store แบบ MSIX
+
+| | |
+|---|---|
+| สถานะ | ✅ ตกลงแล้ว |
+| วันที่ | 2026-12-04 |
+| แตะส่วนไหน | `build_installer.ps1` (ตัวเลือกสร้าง `.msixupload`) · manifest และไอคอน MSIX ใหม่ · การเช็ก/ดาวน์โหลดอัปเดต (`VersionChecker`, `UpdateDownloader`) · "เริ่มพร้อม Windows" (`StartupTask` แทน registry `Run` ในตัว Store) · `Docs/adr/0004` ใหม่ · หน้า privacy policy · README |
+| เกี่ยวกับ | [[R-001]] (self-contained) · ADR-0003 (Inno Setup + `AppId` เดิม ยังใช้ต่อ) |
+
+**คุณระบุ:**
+> ลง microsoft store ครับ เพราะยังไม่ได้จัดการกับ certificate
+
+**ผมเข้าใจว่า:**
+1. เพิ่มช่องทางแจกจ่าย Microsoft Store แบบ MSIX full trust โดย Store เป็นผู้เซ็นแพ็กเกจ ไม่ต้องมี code-signing cert ของเรา ตัวติดตั้ง Inno และ GitHub release ยังออกควบคู่เหมือนเดิม
+2. `build_installer.ps1` มีตัวเลือกสร้าง `.msixupload` ที่ยังไม่เซ็นสำหรับส่ง Store
+3. ตัวที่ลง Store ปิดการเช็กและดาวน์โหลดอัปเดตจาก GitHub (Store อัปเดตให้ ตามกติกา Store) ตัว Inno ยังเช็กได้เหมือนเดิม
+4. "เริ่มพร้อม Windows" ในตัวที่ลง Store ใช้ `StartupTask` ของ MSIX
+5. มี manifest, ไอคอนตามขนาดที่ Store กำหนด และหน้า privacy policy (แอปอ่านข้อมูลบัญชี AI ในเครื่องและเชื่อมต่อเครือข่าย)
+6. เพิ่ม ADR-0004 เปิดช่องทาง Store เพิ่ม โดยไม่ยกเลิก ADR-0003
+7. ต้องติดตั้ง Windows SDK (`makeappx`, Windows App Certification Kit) บนเครื่อง build
+
+**ไม่รวม:**
+- การสมัคร Partner Center, จองชื่อแอป และส่ง submission เป็นของคุณ (ผมเขียนขั้นตอนให้) ชื่อ Identity/Publisher ใน manifest ใช้ค่าจาก Partner Center หลังจองชื่อ
+- ไม่ยกเลิกตัวติดตั้ง Inno หรือ GitHub release
+- ไม่ซื้อหรือจัดการ code-signing cert
+- ไม่ย้ายการตั้งค่าและประวัติจากตัว Inno ไปตัว Store (สองตัวเก็บข้อมูลแยกกัน)
+- ไม่แตะ firmware
+
+**ตรวจรับเมื่อ:**
+- [ ] build ด้วยตัวเลือก MSIX แล้วได้ `.msixupload` และผ่าน Windows App Certification Kit
+- [ ] ติดตั้งทดสอบในเครื่อง (เซ็นด้วย cert ทดสอบเฉพาะเครื่อง) แล้ว tray, การดึง quota และจอ ESP32 ผ่าน COM ทำงาน
+- [ ] ตัวที่ลง Store ไม่แสดงและไม่เรียกการเช็กอัปเดตจาก GitHub ส่วนตัว Inno ยังเช็กได้
+- [ ] เปิด/ปิด "เริ่มพร้อม Windows" ในตัวที่ลง Store ได้ และ Windows Startup Apps แสดงตรงกัน
+- [ ] Partner Center ตรวจผ่าน certification (คุณตรวจ)
+
+- 2026-12-04 — คุณรับรอง R-030 และเลือกให้ข้อมูลตัว Store กับตัว Inno "แยกกัน (แนะนำ)"
+
 ## R-029 · หน้าจอเลือกมุมมองและรูปแบบสำหรับจอ ESP32
 
 | | |
