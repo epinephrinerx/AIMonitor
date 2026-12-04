@@ -48,4 +48,68 @@ public sealed class AppSettingsEspDisplayTests
         Assert.True(settings.EspDisplayEnabled);
         Assert.Equal("COM7", settings.EspDisplayPort);
     }
+
+    [Fact]
+    public void EspDisplayChoices_DefaultToNotChosen()
+    {
+        // R-029 P1: both default "" = not chosen yet, so the PC omits the field and the board keeps its own choice.
+        var settings = new AppSettings();
+
+        Assert.Equal("", settings.EspDisplayView);
+        Assert.Equal("", settings.EspDisplayStyle);
+        Assert.Equal("", settings.Normalize().EspDisplayView);
+        Assert.Equal("", settings.Normalize().EspDisplayStyle);
+    }
+
+    [Fact]
+    public void EspDisplayChoiceConstants_AreTheProtocolValues()
+    {
+        // R-029 P1: the exact strings of the field contract (firmware PHASE2.md §1.1, §2).
+        Assert.Equal("quota", AppSettings.EspDisplayViewQuota);
+        Assert.Equal("service", AppSettings.EspDisplayViewService);
+        Assert.Equal("gauge", AppSettings.EspDisplayStyleGauge);
+        Assert.Equal("bar", AppSettings.EspDisplayStyleBar);
+    }
+
+    [Theory]
+    [InlineData("quota", "quota")]
+    [InlineData("service", "service")]
+    [InlineData("", "")]
+    [InlineData("Quota", "")]
+    [InlineData("SERVICE", "")]
+    [InlineData("service ", "")]
+    [InlineData(" quota", "")]
+    [InlineData("tree", "")]
+    [InlineData(null, "")]
+    public void NormalizeEspDisplayView_KeepsExactValuesOnly(string? input, string expected)
+    {
+        // R-029 P1: exact, case-sensitive match; anything else becomes "".
+        Assert.Equal(expected, new AppSettings { EspDisplayView = input! }.Normalize().EspDisplayView);
+    }
+
+    [Theory]
+    [InlineData("gauge", "gauge")]
+    [InlineData("bar", "bar")]
+    [InlineData("", "")]
+    [InlineData("Gauge", "")]
+    [InlineData("BAR", "")]
+    [InlineData("bar ", "")]
+    [InlineData("dot", "")]
+    [InlineData(null, "")]
+    public void NormalizeEspDisplayStyle_KeepsExactValuesOnly(string? input, string expected)
+    {
+        // R-029 P1: exact, case-sensitive match; anything else becomes "".
+        Assert.Equal(expected, new AppSettings { EspDisplayStyle = input! }.Normalize().EspDisplayStyle);
+    }
+
+    [Fact]
+    public void EspDisplayChoices_AreSeparateFromTheTrayMeterSettings()
+    {
+        // R-029 P1: the board choices never change MainView or MeterStyle.
+        var defaults = new AppSettings();
+        var settings = new AppSettings { EspDisplayView = "service", EspDisplayStyle = "bar" }.Normalize();
+
+        Assert.Equal(defaults.MainView, settings.MainView);
+        Assert.Equal(defaults.MeterStyle, settings.MeterStyle);
+    }
 }
