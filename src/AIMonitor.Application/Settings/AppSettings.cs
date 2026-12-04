@@ -51,6 +51,15 @@ public sealed record AppSettings
     public const string GaugeSizeMedium = "medium";
     public const string GaugeSizeSmall = "small";
 
+    /// <summary>
+    /// What the main window's tabs show (R-027): "service" (default) one tab per service, "quota" one tab per kind of
+    /// quota (Session, Weekly, Other) with every service on it.
+    /// </summary>
+    public string MainView { get; init; } = MainViewByService;
+
+    public const string MainViewByService = "service";
+    public const string MainViewByQuota = "quota";
+
     public bool ShowConnectionsAtStartup { get; init; } = true;
 
     public int ChartRangeDays { get; init; } = 14;
@@ -93,7 +102,8 @@ public sealed record AppSettings
         var activeProvider = ActiveProvider switch
         {
             "gemini" => "agy",
-            "claude" or "openai" or "agy" or "all-agents" or "opencode" or "overview" => ActiveProvider,
+            "claude" or "openai" or "agy" or "all-agents" or "opencode" or "overview"
+                or "quota-session" or "quota-weekly" or "quota-other" => ActiveProvider,
             _ => "claude",
         };
         var providers = Providers is null
@@ -139,6 +149,7 @@ public sealed record AppSettings
             WidgetPages = WidgetPages == WidgetPagesByQuota ? WidgetPagesByQuota : WidgetPagesByService,
             MeterStyle = MeterStyle == MeterStyleBar ? MeterStyleBar : MeterStyleGauge,
             GaugeSize = GaugeSize is GaugeSizeMedium or GaugeSizeSmall ? GaugeSize : GaugeSizeLarge,
+            MainView = MainView == MainViewByQuota ? MainViewByQuota : MainViewByService,
             ChartRangeDays = range,
             ChartMetric = metric,
             ActiveProvider = activeProvider,

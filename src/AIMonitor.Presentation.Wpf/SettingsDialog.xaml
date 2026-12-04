@@ -115,6 +115,11 @@
                         </ComboBox>
                         <TextBlock Text="Gauge size applies to the main window. The widget fits its meters to its own size."
                                    Style="{StaticResource Hint}" />
+                        <TextBlock Text="Main window view" Style="{StaticResource FieldLabel}" />
+                        <ComboBox x:Name="MainViewComboBox" SelectedValuePath="Tag" SelectedValue="{Binding MainView, Mode=TwoWay}" Padding="6">
+                            <ComboBoxItem Content="By service · default" Tag="service" />
+                            <ComboBoxItem Content="By quota type" Tag="quota" />
+                        </ComboBox>
                     </StackPanel>
                 </Border>
 

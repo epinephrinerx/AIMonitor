@@ -176,6 +176,9 @@
                                 <DataTrigger Binding="{Binding SelectedTab.HasError}" Value="True">
                                     <Setter Property="Visibility" Value="Visible" />
                                 </DataTrigger>
+                                <DataTrigger Binding="{Binding SelectedTab.IsQuotaPage}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
                             </Style.Triggers>
                         </Style>
                     </Border.Style>
@@ -192,6 +195,9 @@
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding SelectedTab.ShowSetupCard}" Value="True">
                                     <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding SelectedTab.IsQuotaPage}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -215,6 +221,9 @@
                                 <DataTrigger Binding="{Binding SelectedTab.HasEmptyMessage}" Value="True">
                                     <Setter Property="Visibility" Value="Visible" />
                                 </DataTrigger>
+                                <DataTrigger Binding="{Binding SelectedTab.IsQuotaPage}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
                             </Style.Triggers>
                         </Style>
                     </TextBlock.Style>
@@ -226,18 +235,32 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <StackPanel>
-                                <TextBlock Text="{Binding Heading}" FontSize="13" FontWeight="SemiBold" Margin="2,6,0,6"
-                                           Foreground="{DynamicResource TextSecondaryBrush}">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
+                                <StackPanel Orientation="Horizontal" Margin="2,6,0,6">
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding Heading}" Value="">
                                                     <Setter Property="Visibility" Value="Collapsed" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
+                                    </StackPanel.Style>
+                                    <controls:ServiceLogoView ProviderId="{Binding ProviderId}" ServiceName="{Binding Heading}"
+                                                              Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center">
+                                        <controls:ServiceLogoView.Style>
+                                            <Style TargetType="controls:ServiceLogoView">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding ProviderId}" Value="">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </controls:ServiceLogoView.Style>
+                                    </controls:ServiceLogoView>
+                                    <TextBlock Text="{Binding Heading}" FontSize="13" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                                </StackPanel>
                                 <ItemsControl ItemsSource="{Binding Meters}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
@@ -349,7 +372,17 @@
                 </ItemsControl>
 
                 <!-- Supplementary details (R-011) -->
-                <local:SupplementaryDetailsView x:Name="SupplementaryDetails" DataContext="{Binding SelectedTab}" Margin="0,0,0,12" />
+                <local:SupplementaryDetailsView x:Name="SupplementaryDetails" DataContext="{Binding SelectedTab}" Margin="0,0,0,12">
+                    <local:SupplementaryDetailsView.Style>
+                        <Style TargetType="local:SupplementaryDetailsView">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsQuotaPage}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </local:SupplementaryDetailsView.Style>
+                </local:SupplementaryDetailsView>
 
                 <!-- Stat tiles -->
                 <Border x:Name="StatsRow" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}"
@@ -359,6 +392,9 @@
                             <Setter Property="Visibility" Value="Visible" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding SelectedTab.StatTiles.Count}" Value="0">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding SelectedTab.IsQuotaPage}" Value="True">
                                     <Setter Property="Visibility" Value="Collapsed" />
                                 </DataTrigger>
                             </Style.Triggers>
@@ -392,6 +428,9 @@
                                 <DataTrigger Binding="{Binding SelectedTab.HasHistoryNote}" Value="True">
                                     <Setter Property="Visibility" Value="Visible" />
                                 </DataTrigger>
+                                <DataTrigger Binding="{Binding SelectedTab.IsQuotaPage}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
                             </Style.Triggers>
                         </Style>
                     </TextBlock.Style>
@@ -406,6 +445,9 @@
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding SelectedTab.HasHistory}" Value="True">
                                     <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding SelectedTab.IsQuotaPage}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -429,6 +471,9 @@
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding SelectedTab.HasHistory}" Value="True">
                                     <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding SelectedTab.IsQuotaPage}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -482,6 +527,9 @@
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding SelectedTab.HasValueNote}" Value="True">
                                     <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding SelectedTab.IsQuotaPage}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>

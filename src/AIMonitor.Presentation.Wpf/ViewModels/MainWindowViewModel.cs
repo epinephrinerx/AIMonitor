@@ -49,6 +49,9 @@ public sealed class MainWindowViewModel : ViewModelBase
     private IReadOnlyDictionary<string, decimal> _agentBudgets =
         new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
     private string _lastProviderTabId;
+    private bool _isQuotaView;
+    private bool _applyingView;
+    private IReadOnlyList<object> _tabs;
 
     public MainWindowViewModel(
         LatestRefreshCoordinator refreshCoordinator,
@@ -71,11 +74,19 @@ public sealed class MainWindowViewModel : ViewModelBase
         OverviewTab = new ProviderTabViewModel(OverviewSnapshotBuilder.ProviderId, "Overview");
         AllAgentsTab = new AllAgentsTabViewModel();
 
+        SessionPage = new ProviderTabViewModel("quota-session", WidgetGauges.PageTitle(QuotaPage.Session)) { IsQuotaPage = true };
+        WeeklyPage = new ProviderTabViewModel("quota-weekly", WidgetGauges.PageTitle(QuotaPage.Weekly)) { IsQuotaPage = true };
+        OtherPage = new ProviderTabViewModel("quota-other", WidgetGauges.PageTitle(QuotaPage.Other)) { IsQuotaPage = true };
+
         ProviderTabs = [ClaudeTab, OpenAiTab, AgyTab];
-        Tabs = [ClaudeTab, OpenAiTab, AgyTab, OpenCodeTab, OverviewTab, AllAgentsTab];
 
         var settings = _settingsSession.Current;
+        _isQuotaView = settings.MainView == AppSettings.MainViewByQuota;
+        RebuildQuotaSections();
+        _tabs = ComputeTabs();
         _agentBudgets = settings.AgentBudgets ?? new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+        var startupProvider = ProviderTabs.FirstOrDefault(
+            t => string.Equals(t.ProviderId, settings.ActiveProvider, StringComparison.OrdinalIgnoreCase));
         if (settings.ActiveProvider == "all-agents")
         {
             _isAllAgentsSelected = true;
@@ -85,14 +96,25 @@ public sealed class MainWindowViewModel : ViewModelBase
         else
         {
             // E4: restore any provider tab in Tabs (including OpenCode); ProviderTabs stays tray-only.
-            _selectedTab = Tabs.OfType<ProviderTabViewModel>()
-                .FirstOrDefault(t => string.Equals(t.ProviderId, settings.ActiveProvider, StringComparison.OrdinalIgnoreCase))
-                ?? ClaudeTab;
+            // R-027 E6: the persisted tab is mapped onto the view the window starts in.
+            var persisted = new[] { ClaudeTab, OpenAiTab, AgyTab, OpenCodeTab, OverviewTab, SessionPage, WeeklyPage, OtherPage }
+                .FirstOrDefault(t => string.Equals(t.ProviderId, settings.ActiveProvider, StringComparison.OrdinalIgnoreCase));
+            _selectedTab = persisted switch
+            {
+                { IsQuotaPage: true } when !_isQuotaView => ClaudeTab,
+                { IsQuotaPage: true } when _tabs.Contains(persisted) => persisted,
+                { IsQuotaPage: true } => FallbackQuotaPage(),
+                not null when _isQuotaView && ProviderTabs.Contains(persisted) => FallbackQuotaPage(),
+                not null => persisted,
+                null => ClaudeTab,
+            };
             _selectedTabItem = _selectedTab;
         }
 
         // E28: the widget starts on the startup provider tab when the selected tab is not one of them.
-        _lastProviderTabId = ProviderTabs.Contains(_selectedTab) ? _selectedTab.ProviderId : ClaudeTab.ProviderId;
+        _lastProviderTabId = startupProvider is not null && !_isAllAgentsSelected
+            ? startupProvider.ProviderId
+            : ClaudeTab.ProviderId;
 
         _selectedMetric = DashboardOptions.Find(DashboardOptions.Metrics, settings.ChartMetric, 0);
         _selectedRange = DashboardOptions.Find(DashboardOptions.Ranges, settings.ChartRangeDays, 1);
@@ -102,6 +124,11 @@ public sealed class MainWindowViewModel : ViewModelBase
         {
             _agentUsageRefresher = new AgentUsageRefresher(_agentUsageSource, () => DateTimeOffset.UtcNow, TimeZoneInfo.Local);
             _agentUsageRefresher.Updated += OnAgentUsageUpdated;
+        }
+
+        foreach (var tab in ProviderTabs)
+        {
+            tab.QuotaInputsChanged += RebuildQuotaPages;
         }
 
         _settingsSession.Changed += OnSettingsChanged;
@@ -149,7 +176,15 @@ public sealed class MainWindowViewModel : ViewModelBase
     public ProviderTabViewModel OverviewTab { get; }
     public AllAgentsTabViewModel AllAgentsTab { get; }
     public IReadOnlyList<ProviderTabViewModel> ProviderTabs { get; }
-    public IReadOnlyList<object> Tabs { get; }
+    public ProviderTabViewModel SessionPage { get; }
+    public ProviderTabViewModel WeeklyPage { get; }
+    public ProviderTabViewModel OtherPage { get; }
+
+    /// <summary>The tab bar's items: the services, or in the by-quota view the quota pages (R-027).</summary>
+    public IReadOnlyList<object> Tabs => _tabs;
+
+    /// <summary>R-027: the tab bar groups by kind of quota instead of by service.</summary>
+    public bool IsQuotaView => _isQuotaView;
 
     /// <summary>
     /// The provider tab the widget and tray speak for (E28): the selected tab while it is one of
@@ -163,7 +198,8 @@ public sealed class MainWindowViewModel : ViewModelBase
         get => _selectedTabItem;
         set
         {
-            if (ReferenceEquals(_selectedTabItem, value))
+            // A ListBox whose ItemsSource was replaced writes null back; the selection is kept by the view model.
+            if (value is null || ReferenceEquals(_selectedTabItem, value))
             {
                 return;
             }
@@ -232,7 +268,8 @@ public sealed class MainWindowViewModel : ViewModelBase
                 OnPropertyChanged(nameof(IsAllAgentsSelected));
             }
 
-            if (!_syncingFromSettings)
+            // R-027 E2: a selection the view model makes itself (view switch, missing page) is not the user's choice.
+            if (!_syncingFromSettings && !_applyingView)
             {
                 _ = SaveAsync(s => s with { ActiveProvider = value.ProviderId });
             }
@@ -478,6 +515,137 @@ public sealed class MainWindowViewModel : ViewModelBase
         {
             OnPropertyChanged(nameof(BarValueFont));
         }
+    }
+
+    /// <summary>
+    /// Switches the main window between the view by service and the view by quota type (R-027). Rebuilds the tab bar
+    /// when its items change and moves the selection onto the new view; neither is saved as a user choice.
+    /// </summary>
+    public void ApplyView(string mainView)
+    {
+        var quota = mainView == AppSettings.MainViewByQuota;
+        var changed = quota != _isQuotaView;
+        _isQuotaView = quota;
+        if (changed)
+        {
+            OnPropertyChanged(nameof(IsQuotaView));
+        }
+
+        var target = changed ? ViewSwitchTarget() : null;
+        UpdateTabs(target);
+    }
+
+    /// <summary>Where the selection goes when the view flips; null keeps it.</summary>
+    private ProviderTabViewModel? ViewSwitchTarget()
+    {
+        if (_isAllAgentsSelected || !ReferenceEquals(_selectedTabItem, _selectedTab))
+        {
+            return null;
+        }
+
+        if (_isQuotaView)
+        {
+            return ProviderTabs.Contains(_selectedTab) ? SessionPage : null;
+        }
+
+        return _selectedTab.IsQuotaPage
+            ? ProviderTabs.First(t => t.ProviderId == ActiveProviderTabId)
+            : null;
+    }
+
+    private IReadOnlyList<object> ComputeTabs()
+    {
+        if (!_isQuotaView)
+        {
+            return [ClaudeTab, OpenAiTab, AgyTab, OpenCodeTab, OverviewTab, AllAgentsTab];
+        }
+
+        var tabs = new List<object>();
+        foreach (var page in new[] { SessionPage, WeeklyPage, OtherPage })
+        {
+            if (page.MeterSections.Count > 0)
+            {
+                tabs.Add(page);
+            }
+        }
+
+        if (tabs.Count == 0)
+        {
+            tabs.Add(SessionPage);
+        }
+
+        tabs.AddRange([OpenCodeTab, OverviewTab, AllAgentsTab]);
+        return tabs;
+    }
+
+    /// <summary>The page a lost quota selection falls back to: Session, or the first page that is in the tab bar.</summary>
+    private ProviderTabViewModel FallbackQuotaPage() =>
+        _tabs.OfType<ProviderTabViewModel>().FirstOrDefault(t => t.IsQuotaPage) ?? SessionPage;
+
+    /// <summary>
+    /// Recomputes <see cref="Tabs"/>, raising <c>Tabs</c> only when the sequence of tab objects differs (E11), then
+    /// settles the selection: onto <paramref name="target"/> when given, onto a quota page that is still there when
+    /// the selected one left the tab bar.
+    /// </summary>
+    private void UpdateTabs(ProviderTabViewModel? target)
+    {
+        var next = ComputeTabs();
+        var tabsChanged = !next.SequenceEqual(_tabs, ReferenceEqualityComparer.Instance);
+        if (tabsChanged)
+        {
+            _tabs = next;
+            OnPropertyChanged(nameof(Tabs));
+        }
+
+        if (target is not null && !_tabs.Contains(target))
+        {
+            target = FallbackQuotaPage();
+        }
+
+        if (target is null && _isQuotaView && _selectedTab.IsQuotaPage && ReferenceEquals(_selectedTabItem, _selectedTab)
+            && !_tabs.Contains(_selectedTab))
+        {
+            target = FallbackQuotaPage();
+        }
+
+        if (target is not null)
+        {
+            _applyingView = true;
+            try
+            {
+                SelectedTabItem = target;
+            }
+            finally
+            {
+                _applyingView = false;
+            }
+        }
+
+        if (tabsChanged)
+        {
+            // The tab bar clears its selection when its items are replaced; push the selection back.
+            OnPropertyChanged(nameof(SelectedTabItem));
+        }
+    }
+
+    /// <summary>Q7: rebuilds the three quota pages from the service tabs.</summary>
+    private void RebuildQuotaPages()
+    {
+        RebuildQuotaSections();
+        if (_isQuotaView)
+        {
+            UpdateTabs(null);
+        }
+    }
+
+    private void RebuildQuotaSections()
+    {
+        var services = ProviderTabs
+            .Select(t => (t.ProviderId, t.DisplayName, t.Meters, !t.ShowSetupCard || t.HasError, t.ErrorMessage))
+            .ToList();
+        SessionPage.SetQuotaSections(QuotaPages.Build(services, QuotaPage.Session));
+        WeeklyPage.SetQuotaSections(QuotaPages.Build(services, QuotaPage.Weekly));
+        OtherPage.SetQuotaSections(QuotaPages.Build(services, QuotaPage.Other));
     }
 
     public event Action? RequestOpenSettings;

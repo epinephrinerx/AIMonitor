@@ -58,6 +58,7 @@ public sealed class LiveSettingsApplier
             settings.AgentBudgets ?? new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase));
 
         _mainViewModel.ApplyAppearance(settings.MeterStyle, settings.GaugeSize);
+        _mainViewModel.ApplyView(settings.MainView);
 
         var refreshInterval = TimeSpan.FromSeconds(settings.RefreshIntervalSeconds);
         if (_lastAppliedRefreshInterval != refreshInterval)

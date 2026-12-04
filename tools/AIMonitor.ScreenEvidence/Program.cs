@@ -85,6 +85,22 @@ internal static class Program
             vm.ApplyAppearance(AppSettings.MeterStyleGauge, AppSettings.GaugeSizeLarge);
             vm.SelectedTab = selectedBefore;
 
+            // R-027: the main window by quota type. The view and the selection go back afterwards so every render
+            // below stays as it was.
+            vm.ApplyView(AppSettings.MainViewByQuota);
+            vm.SelectedTabItem = vm.SessionPage;
+            Capture(main, $"dashboard-quota-session-{theme}");
+            vm.SelectedTabItem = vm.WeeklyPage;
+            Capture(main, $"dashboard-quota-weekly-{theme}");
+            vm.ApplyAppearance(AppSettings.MeterStyleGauge, AppSettings.GaugeSizeSmall);
+            Capture(main, $"dashboard-quota-weekly-small-{theme}");
+            vm.ApplyAppearance(AppSettings.MeterStyleBar, AppSettings.GaugeSizeLarge);
+            vm.SelectedTabItem = vm.SessionPage;
+            Capture(main, $"dashboard-quota-session-bar-{theme}");
+            vm.ApplyAppearance(AppSettings.MeterStyleGauge, AppSettings.GaugeSizeLarge);
+            vm.ApplyView(AppSettings.MainViewByService);
+            vm.SelectedTab = selectedBefore;
+
             var detailTab = vm.ProviderTabs.Single(t => t.ProviderId == "openai");
             detailTab.UpdateFromSnapshot(new ProviderSnapshot("openai", true,
                 stats: [new Stat("A long workspace bucket · Plan", "Business", "Reported by Codex"),
