@@ -378,7 +378,8 @@ public partial class App : System.Windows.Application
                 _widgetViewModel,
                 new DashboardPreviewResizer(() => _mainWindow).Resize,
                 _settingsSession.Current.DashboardWidth,
-                _settingsSession.Current.DashboardHeight);
+                _settingsSession.Current.DashboardHeight,
+                _mainViewModel);
 
             var knownAgents = CollectKnownAgentNames();
             var vm = new SettingsViewModel(

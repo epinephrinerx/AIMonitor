@@ -52,6 +52,9 @@ public sealed class WidgetViewModel : ViewModelBase
     private bool _showSubtitle = true;
     private bool _inlineValue = true;
     private bool _isTooSmall;
+    private bool _isBarStyle;
+    private double _rowHeight;
+    private bool _showDetail;
     private string _statusText = "";
     private string _emptyMessage = "";
     private IReadOnlyList<WidgetGauge> _gauges = [];
@@ -324,6 +327,33 @@ public sealed class WidgetViewModel : ViewModelBase
         private set => SetProperty(ref _inlineValue, value);
     }
 
+    /// <summary>R-028: the widget shows one bar row per meter instead of gauges.</summary>
+    public bool IsBarStyle
+    {
+        get => _isBarStyle;
+        private set
+        {
+            if (SetProperty(ref _isBarStyle, value))
+            {
+                RecalculateLayout();
+            }
+        }
+    }
+
+    /// <summary>R-028: height of a bar row.</summary>
+    public double RowHeight
+    {
+        get => _rowHeight;
+        private set => SetProperty(ref _rowHeight, value);
+    }
+
+    /// <summary>R-028: bar rows carry their detail line (state word and countdown).</summary>
+    public bool ShowDetail
+    {
+        get => _showDetail;
+        private set => SetProperty(ref _showDetail, value);
+    }
+
     public bool IsTooSmall
     {
         get => _isTooSmall;
@@ -403,6 +433,7 @@ public sealed class WidgetViewModel : ViewModelBase
         AlwaysOnTop = settings.WidgetAlwaysOnTop;
         RotationEnabled = settings.WidgetRotationEnabled;
         PagesByQuota = settings.WidgetPages == AppSettings.WidgetPagesByQuota;
+        IsBarStyle = settings.MeterStyle == AppSettings.MeterStyleBar;
     }
 
     /// <summary>The widget window is on screen: run the rotation timer only while it is.</summary>
@@ -475,16 +506,16 @@ public sealed class WidgetViewModel : ViewModelBase
         StatusText = FormatStatus(lastUpdated, clock);
         var hasStatus = !string.IsNullOrEmpty(StatusText);
 
-        var layout = WidgetLayout.Compute(
-            _lastWidth,
-            _lastHeight,
-            candidates.Count,
-            _lastHeaderHeight,
-            _lastLineHeight,
-            hasStatus,
-            framed: true,
-            // A quota page without any second line (no model groups) gives that line to the arc.
-            maxCaptionLines: _pagesByQuota && candidates.All(g => g.SubCaption.Length == 0) ? 1 : 2);
+        // A quota page without any second line (no model groups) gives that line to the arc.
+        var maxCaptionLines = _pagesByQuota && candidates.All(g => g.SubCaption.Length == 0) ? 1 : 2;
+        var barLayout = _isBarStyle
+            ? WidgetLayout.ComputeBars(_lastWidth, _lastHeight, candidates.Count, _lastHeaderHeight, _lastLineHeight, hasStatus)
+            : default;
+        var layout = _isBarStyle
+            ? new WidgetLayoutResult(barLayout.Count, 0.0, 1, false, barLayout.TooSmall, _lastWidth - (2.0 * WidgetLayout.Margin))
+            : WidgetLayout.Compute(
+                _lastWidth, _lastHeight, candidates.Count, _lastHeaderHeight, _lastLineHeight, hasStatus,
+                framed: true, maxCaptionLines: maxCaptionLines);
 
         var gauges = candidates.Take(layout.Count).ToList();
         var newVisibleMeters = gauges.Where(g => g.Meter is not null).Select(g => g.Meter!).ToList();
@@ -507,6 +538,8 @@ public sealed class WidgetViewModel : ViewModelBase
         ShowStatusWord = layout.ShowStatusWord;
         ShowCountdown = layout.ShowCountdown;
         ShowBar = layout.ShowBar;
+        RowHeight = barLayout.RowHeight;
+        ShowDetail = barLayout.ShowDetail;
 
         LineHeight = _lastLineHeight;
         HeaderHeight = _lastHeaderHeight;
@@ -516,7 +549,14 @@ public sealed class WidgetViewModel : ViewModelBase
         EmptyMessage = emptyMessage;
         CanPage = PageCount() > 1;
         OnPropertyChanged(nameof(IsRotatingAll));
-        PlaceCaptionLines(layout, gauges.Count, hasStatus);
+        if (_isBarStyle)
+        {
+            PlaceBarFooter(barLayout, gauges.Count, hasStatus);
+        }
+        else
+        {
+            PlaceCaptionLines(layout, gauges.Count, hasStatus);
+        }
 
         // Quota pages come and go with the data, and the timer only runs when there is more than one.
         if (_pagesByQuota)
@@ -562,6 +602,21 @@ public sealed class WidgetViewModel : ViewModelBase
         var top = WidgetLayout.Margin + _lastHeaderHeight + 5.0;
         var bottom = top + Controls.GaugeControl.WidgetCellHeight(layout.Arc, layout.CaptionLines, line, layout.ShowCountdown, layout.ShowBar);
         var footerTop = _lastHeight - WidgetLayout.Margin - (hasStatus ? line : 0.0);
+        ShowFooter = hasStatus && bottom <= footerTop;
+    }
+
+    /// <summary>The footer rule for bar rows: the rows already left room for it, so it shows unless nothing is drawn.</summary>
+    private void PlaceBarFooter(WidgetBarLayoutResult layout, int shown, bool hasStatus)
+    {
+        if (shown == 0 || layout.TooSmall)
+        {
+            ShowFooter = hasStatus && !layout.TooSmall && shown == 0;
+            return;
+        }
+
+        var top = WidgetLayout.Margin + _lastHeaderHeight + 5.0;
+        var bottom = top + (shown * layout.RowHeight) + ((shown - 1) * WidgetLayout.Gap);
+        var footerTop = _lastHeight - WidgetLayout.Margin - (hasStatus ? _lastLineHeight : 0.0);
         ShowFooter = hasStatus && bottom <= footerTop;
     }
 

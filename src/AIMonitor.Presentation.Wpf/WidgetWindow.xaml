@@ -134,12 +134,31 @@
                     </ItemsControl.Style>
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,-6,0" />
+                            <!-- R-028: gauges sit side by side, bar rows stack vertically. -->
+                            <StackPanel>
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Orientation" Value="Horizontal" />
+                                        <Setter Property="Margin" Value="0,0,-6,0" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding DataContext.IsBarStyle, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Value="True">
+                                                <Setter Property="Orientation" Value="Vertical" />
+                                                <Setter Property="Margin" Value="0,0,0,-6" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                            </StackPanel>
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemContainerStyle>
                         <Style TargetType="ContentPresenter">
                             <Setter Property="Margin" Value="0,0,6,0" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding DataContext.IsBarStyle, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Value="True">
+                                    <Setter Property="Margin" Value="0,0,0,6" />
+                                </DataTrigger>
+                            </Style.Triggers>
                         </Style>
                     </ItemsControl.ItemContainerStyle>
                     <ItemsControl.ItemTemplate>
@@ -154,14 +173,28 @@
                                                    ShowStatusWord="{Binding DataContext.ShowStatusWord, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                                    ShowCountdown="{Binding DataContext.ShowCountdown, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                                    ShowBar="{Binding DataContext.ShowBar, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
-                                                   Width="{Binding DataContext.Cell, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                                    CaptionLines="{Binding DataContext.CaptionLines, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                                    ArcSize="{Binding DataContext.ArcSize, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                                    CaptionLineHeight="{Binding DataContext.LineHeight, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                                    ShowSubtitle="{Binding DataContext.ShowSubtitle, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                                    ShowInlineValue="{Binding DataContext.InlineValue, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
-                                                   HorizontalAlignment="Left"
-                                                   VerticalAlignment="Top" />
+                                                   VerticalAlignment="Top">
+                                <controls:GaugeControl.Style>
+                                    <Style TargetType="controls:GaugeControl">
+                                        <Setter Property="Width" Value="{Binding DataContext.Cell, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" />
+                                        <Setter Property="HorizontalAlignment" Value="Left" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding DataContext.IsBarStyle, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Value="True">
+                                                <Setter Property="BarRow" Value="True" />
+                                                <Setter Property="Width" Value="NaN" />
+                                                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                                <Setter Property="Height" Value="{Binding DataContext.RowHeight, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" />
+                                                <Setter Property="ShowDetail" Value="{Binding DataContext.ShowDetail, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </controls:GaugeControl.Style>
+                            </controls:GaugeControl>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>

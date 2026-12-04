@@ -38,6 +38,19 @@ public sealed record AppSettings
     public const string WidgetPagesByService = "service";
     public const string WidgetPagesByQuota = "quota";
 
+    /// <summary>How meters are drawn in the main window and the widget (R-028): "gauge" (default) or "bar".</summary>
+    public string MeterStyle { get; init; } = MeterStyleGauge;
+
+    public const string MeterStyleGauge = "gauge";
+    public const string MeterStyleBar = "bar";
+
+    /// <summary>Size of the meter cards in the main window (R-026): "large" (default), "medium" or "small".</summary>
+    public string GaugeSize { get; init; } = GaugeSizeLarge;
+
+    public const string GaugeSizeLarge = "large";
+    public const string GaugeSizeMedium = "medium";
+    public const string GaugeSizeSmall = "small";
+
     public bool ShowConnectionsAtStartup { get; init; } = true;
 
     public int ChartRangeDays { get; init; } = 14;
@@ -124,6 +137,8 @@ public sealed record AppSettings
             RefreshIntervalSeconds = RefreshIntervalSeconds == 0 ? 0 : Math.Clamp(RefreshIntervalSeconds, 30, 86_400),
             WidgetOpacity = Math.Clamp(WidgetOpacity, 0.25, 1.0),
             WidgetPages = WidgetPages == WidgetPagesByQuota ? WidgetPagesByQuota : WidgetPagesByService,
+            MeterStyle = MeterStyle == MeterStyleBar ? MeterStyleBar : MeterStyleGauge,
+            GaugeSize = GaugeSize is GaugeSizeMedium or GaugeSizeSmall ? GaugeSize : GaugeSizeLarge,
             ChartRangeDays = range,
             ChartMetric = metric,
             ActiveProvider = activeProvider,

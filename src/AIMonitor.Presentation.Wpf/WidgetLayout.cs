@@ -15,6 +15,12 @@ public readonly record struct WidgetLayoutResult(
     bool ShowBar = false);
 
 /// <summary>
+/// R-028 bar layout: how many bar rows fit, how tall each is, and whether a row carries its detail line
+/// (state word and countdown).
+/// </summary>
+public readonly record struct WidgetBarLayoutResult(int Count, double RowHeight, bool ShowDetail, bool TooSmall);
+
+/// <summary>
 /// Pure layout calculation logic for the compact floating widget,
 /// faithfully ported from Python 1.3.3 compact.py.
 /// Contains no WPF dependencies beyond standard primitives (double, int, bool).
@@ -40,6 +46,9 @@ public static class WidgetLayout
     /// <summary>R-025: the time-left bar under the countdown and the gap above it.</summary>
     public const double BarHeight = 4.0;
     public const double BarGap = 3.0;
+
+    /// <summary>R-028: height of the track in a bar row.</summary>
+    public const double BarTrack = 6.0;
 
     /// <summary>R-025: the smallest arc that still has room for the state word under the percentage.</summary>
     public const double StatusWordMin = 52.0;
@@ -133,6 +142,47 @@ public static class WidgetLayout
             ShowStatusWord: framed && !tooSmall && arc >= StatusWordMin,
             ShowCountdown: countdown && !tooSmall,
             ShowBar: bar && !tooSmall);
+    }
+
+    /// <summary>
+    /// R-028: rows of the bar style, stacked vertically. A full row is a caption line, the track and a detail
+    /// line; a compact row drops the detail line. Compact rows are used only when they fit more rows than full
+    /// ones; the count is never changed by width.
+    /// </summary>
+    public static WidgetBarLayoutResult ComputeBars(
+        double width,
+        double height,
+        int meterCount,
+        double headerHeight,
+        double lineHeight,
+        bool hasStatus)
+    {
+        if (meterCount <= 0)
+        {
+            return new WidgetBarLayoutResult(0, 0.0, false, false);
+        }
+
+        double room = height - (Margin + headerHeight + 5.0) - Margin - (hasStatus ? lineHeight + 4.0 : 0.0);
+        double full = (2.0 * FramePad) + lineHeight + 3.0 + BarTrack + 3.0 + lineHeight;
+        double compact = (2.0 * FramePad) + lineHeight + 3.0 + BarTrack;
+
+        int Fit(double rowHeight) => Math.Max(0, (int)Math.Floor((room + Gap) / (rowHeight + Gap)));
+
+        int nFull = Fit(full);
+        if (nFull >= meterCount)
+        {
+            return new WidgetBarLayoutResult(meterCount, full, true, false);
+        }
+
+        int nCompact = Fit(compact);
+        if (nCompact > nFull)
+        {
+            return new WidgetBarLayoutResult(Math.Min(nCompact, meterCount), compact, false, false);
+        }
+
+        return nFull >= 1
+            ? new WidgetBarLayoutResult(nFull, full, true, false)
+            : new WidgetBarLayoutResult(1, compact, false, true);
     }
 
     /// <summary>Height under the arc: caption lines, then (R-025) the countdown line and the bar.</summary>

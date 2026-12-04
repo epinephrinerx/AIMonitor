@@ -98,6 +98,28 @@ public sealed class GaugeControl : FrameworkElement
         DependencyProperty.Register(nameof(ShowBar), typeof(bool), typeof(GaugeControl),
             new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender));
 
+    /// <summary>R-028: with a <see cref="Gauge"/>, draw a bar row (caption, value, track, detail line) instead of the widget cell.</summary>
+    public static readonly DependencyProperty BarRowProperty =
+        DependencyProperty.Register(nameof(BarRow), typeof(bool), typeof(GaugeControl),
+            new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender));
+
+    /// <summary>R-028: the bar row carries its detail line (state word and countdown).</summary>
+    public static readonly DependencyProperty ShowDetailProperty =
+        DependencyProperty.Register(nameof(ShowDetail), typeof(bool), typeof(GaugeControl),
+            new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public bool BarRow
+    {
+        get => (bool)GetValue(BarRowProperty);
+        set => SetValue(BarRowProperty, value);
+    }
+
+    public bool ShowDetail
+    {
+        get => (bool)GetValue(ShowDetailProperty);
+        set => SetValue(ShowDetailProperty, value);
+    }
+
     public WidgetGauge? Gauge
     {
         get => (WidgetGauge?)GetValue(GaugeProperty);
@@ -278,6 +300,15 @@ public sealed class GaugeControl : FrameworkElement
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        if (BarRow && Gauge is not null)
+        {
+            double rowWidth = double.IsFinite(availableSize.Width) ? NonNegative(availableSize.Width) : 0.0;
+            double rowHeight = double.IsFinite(availableSize.Height)
+                ? NonNegative(availableSize.Height)
+                : (2.0 * WidgetLayout.FramePad) + (2.0 * NonNegative(CaptionLineHeight)) + 3.0 + WidgetLayout.BarTrack + 3.0;
+            return new Size(rowWidth, rowHeight);
+        }
+
         if (CaptionLines > 0 && Gauge is not null)
         {
             double cellHeight = WidgetCellHeight(ArcSize, CaptionLines, CaptionLineHeight, ShowCountdown, ShowBar);
@@ -310,6 +341,12 @@ public sealed class GaugeControl : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         base.OnRender(dc);
+
+        if (BarRow && Gauge is { } barGauge)
+        {
+            RenderBarRow(dc, barGauge);
+            return;
+        }
 
         if (CaptionLines > 0 && Gauge is { } gauge)
         {
@@ -701,6 +738,153 @@ public sealed class GaugeControl : FrameworkElement
             {
                 var accent = gauge.IsStale ? muted : Resource("AccentBrush", Brushes.SteelBlue);
                 dc.DrawRoundedRectangle(accent, null, new Rect(barX, barY, fillW, WidgetLayout.BarHeight), r, r);
+            }
+        }
+    }
+
+    /// <summary>
+    /// R-028: one meter as a bar row. Line 1 is the caption (logo, name, muted sub-caption) with the value at the
+    /// right, then the track, then (when the layout allows) the state word and the countdown. The value is always
+    /// drawn whole; the sub-caption and then the caption give way to it, and the countdown to the state word.
+    /// </summary>
+    private void RenderBarRow(DrawingContext dc, WidgetGauge gauge)
+    {
+        double width = NonNegative(ActualWidth);
+        double height = NonNegative(ActualHeight);
+        double lineHeight = NonNegative(CaptionLineHeight);
+        if (width <= 0.0 || height <= 0.0) return;
+
+        double pad = WidgetLayout.FramePad;
+        double inner = Math.Max(1.0, width - (2.0 * pad));
+
+        double ppd = 1.0;
+        try
+        {
+            ppd = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        }
+        catch
+        {
+            // Fall back when visual is not attached to a presentation source
+        }
+
+        var ink = Resource("TextPrimaryBrush", Brushes.Black);
+        var ink2 = Resource("TextSecondaryBrush", Brushes.Gray);
+        var muted = Resource("TextMutedBrush", Brushes.Gray);
+        var family = System.Windows.SystemFonts.MessageFontFamily;
+        var regular = new Typeface(family, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+        var semiBold = new Typeface(family, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
+        var bold = new Typeface(family, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+
+        dc.DrawRoundedRectangle(null, new Pen(muted, 1.0), new Rect(0.5, 0.5, Math.Max(0.0, width - 1.0), Math.Max(0.0, height - 1.0)), 6.0, 6.0);
+
+        // Value and bar share one brush: muted when stale, the level colour with a percentage, plain without.
+        var valueBrush = gauge.IsStale ? muted : gauge.HasPercent ? ThemeManager.SeverityBrush(gauge.Severity) : ink;
+        double y = pad;
+
+        // Line 1: the value is drawn whole at the right; the caption area is what remains less 6 px.
+        double valueWidth = 0.0;
+        if (!string.IsNullOrEmpty(gauge.ValueText))
+        {
+            var value = new FormattedText(
+                gauge.ValueText, CultureInfo.CurrentCulture, System.Windows.FlowDirection.LeftToRight, bold, 10.0, valueBrush, ppd);
+            valueWidth = value.WidthIncludingTrailingWhitespace;
+            dc.DrawText(value, new Point(pad + inner - valueWidth, y));
+        }
+
+        double area = Math.Max(0.0, inner - valueWidth - (valueWidth > 0 ? 6.0 : 0.0));
+        double logo = Math.Round(lineHeight * 0.95);
+        bool drawLogo = gauge.LogoInCaption && area >= logo + 24.0;
+        double logoGap = drawLogo ? 3.0 : 0.0;
+        double x = pad;
+        double room = area - (drawLogo ? logo + logoGap : 0.0);
+        if (drawLogo)
+        {
+            ServiceLogo.Draw(dc, gauge.ProviderId, gauge.Caption, new Rect(x, y + ((lineHeight - logo) / 2.0), logo, logo), ink, ppd);
+            x += logo + logoGap;
+        }
+
+        if (room >= 1.0 && !string.IsNullOrEmpty(gauge.Caption))
+        {
+            var caption = new FormattedText(
+                gauge.Caption, CultureInfo.CurrentCulture, System.Windows.FlowDirection.LeftToRight,
+                gauge.LogoInCaption ? semiBold : regular, 10.0, gauge.IsStale ? muted : ink, ppd);
+            double natural = caption.WidthIncludingTrailingWhitespace;
+            caption.MaxTextWidth = Math.Max(1.0, Math.Min(natural, room));
+            caption.MaxLineCount = 1;
+            caption.Trimming = TextTrimming.CharacterEllipsis;
+            dc.DrawText(caption, new Point(x, y));
+
+            double left = room - natural;
+            if (left >= 8.0 && !string.IsNullOrEmpty(gauge.SubCaption))
+            {
+                var sub = new FormattedText(
+                    " · " + gauge.SubCaption, CultureInfo.CurrentCulture, System.Windows.FlowDirection.LeftToRight, regular, 10.0, muted, ppd)
+                {
+                    MaxTextWidth = left,
+                    MaxLineCount = 1,
+                    Trimming = TextTrimming.CharacterEllipsis,
+                };
+                dc.DrawText(sub, new Point(x + natural, y));
+            }
+        }
+
+        y += lineHeight + 3.0;
+
+        // Track and fill.
+        var track = Resource("TrackBrush", Brushes.LightGray);
+        double barHeight = WidgetLayout.BarTrack;
+        double r = barHeight / 2.0;
+        dc.DrawRoundedRectangle(track, null, new Rect(pad, y, inner, barHeight), r, r);
+        double fillWidth = MeterBar.FillWidth(inner, gauge.Value, gauge.HasPercent, barHeight);
+        if (fillWidth > 0.0)
+        {
+            dc.DrawRoundedRectangle(valueBrush, null, new Rect(pad, y, fillWidth, barHeight), r, r);
+        }
+
+        y += barHeight + 3.0;
+        if (!ShowDetail)
+        {
+            return;
+        }
+
+        // Detail line: the state word first, never trimmed below its full width; then the countdown if it fits.
+        double statusWidth = 0.0;
+        if (!string.IsNullOrEmpty(gauge.StatusText))
+        {
+            var statusBrush = gauge.Status switch
+            {
+                GaugeStatus.Locked => ThemeManager.SeverityBrush(Severity.Critical),
+                GaugeStatus.Stale or GaugeStatus.NoData => muted,
+                _ => ThemeManager.SeverityBrush(gauge.Severity),
+            };
+            var status = new FormattedText(
+                gauge.StatusText, CultureInfo.CurrentCulture, System.Windows.FlowDirection.LeftToRight, regular, 10.0, statusBrush, ppd)
+            {
+                MaxTextWidth = inner,
+                MaxLineCount = 1,
+                Trimming = TextTrimming.CharacterEllipsis,
+            };
+            statusWidth = status.WidthIncludingTrailingWhitespace;
+            dc.DrawText(status, new Point(pad, y));
+        }
+
+        bool hoursOnly = gauge.WindowLength == WidgetGauges.SessionLength;
+        var (full, compact) = WidgetCountdown.Format(gauge.ResetsAt, Now, hoursOnly);
+        double available = inner - statusWidth - (statusWidth > 0 ? 6.0 : 0.0);
+        foreach (var text in new[] { full, compact })
+        {
+            if (text.Length == 0)
+            {
+                break;
+            }
+
+            var countdown = new FormattedText(
+                text, CultureInfo.CurrentCulture, System.Windows.FlowDirection.LeftToRight, regular, 10.0, ink2, ppd);
+            double countdownWidth = countdown.WidthIncludingTrailingWhitespace;
+            if (countdownWidth <= available)
+            {
+                dc.DrawText(countdown, new Point(pad + inner - countdownWidth, y));
+                break;
             }
         }
     }
