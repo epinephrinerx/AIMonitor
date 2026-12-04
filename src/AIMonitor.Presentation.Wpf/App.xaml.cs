@@ -10,6 +10,7 @@ using AIMonitor.Application.Providers;
 using AIMonitor.Application.Reports;
 using AIMonitor.Application.Settings;
 using AIMonitor.Application.Version;
+using AIMonitor.Application.Windows;
 using AIMonitor.Infrastructure.AgentUsage;
 using AIMonitor.Infrastructure.Display;
 using AIMonitor.Infrastructure.OpenCode;
@@ -44,7 +45,8 @@ public partial class App : System.Windows.Application
     private DpapiSecretStore? _secretStore;
     private ProviderConnectionStore? _connectionStore;
     private ReconfigurableQuotaClient? _openAiClient;
-    private WindowsStartupRegistrar? _startupRegistrar;
+    private IAppChannel? _channel;
+    private IStartupRegistrar? _startupRegistrar;
     private LiveSettingsApplier? _liveSettingsApplier;
     private DispatcherTimer? _refreshTimer;
     private UpdateCoordinator? _updateCoordinator;
@@ -80,7 +82,11 @@ public partial class App : System.Windows.Application
         _singleInstanceCoordinator.Activated += OnSingleInstanceActivated;
 
         // 2. Storage & One-Time Migration (ADR-0002, PAR-026, PAR-029)
-        var localAppData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AIUsageMonitor");
+        // R-030: one exe, two channels. The Store copy has its own data folder, no legacy migration, its own
+        // start-up registrar and no GitHub update check.
+        _channel = new PackageAppChannel();
+        var isStore = _channel.IsStorePackage;
+        var localAppData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppDataLocation.FolderName(isStore));
         Directory.CreateDirectory(localAppData);
 
         var settingsPath = Path.Combine(localAppData, "settings.json");
@@ -88,10 +94,18 @@ public partial class App : System.Windows.Application
 
         _settingsStore = new JsonSettingsStore(settingsPath);
         _secretStore = new DpapiSecretStore(secretsPath);
-        _startupRegistrar = new WindowsStartupRegistrar();
+        _startupRegistrar = isStore
+            ? new PackagedStartupRegistrar(new WinRtStartupTaskHandle())
+            : new WindowsStartupRegistrar();
 
         var firstLaunch = false;
-        if (!_settingsStore.Exists)
+        if (!_settingsStore.Exists && !AppDataLocation.RunsLegacyMigration(isStore))
+        {
+            // Store copy: a fresh profile; the legacy registry is never read.
+            firstLaunch = true;
+            await _settingsStore.SaveAsync(new AppSettings());
+        }
+        else if (!_settingsStore.Exists)
         {
             ILegacySettingsReader legacyReader = new LegacyRegistrySettingsReader();
             try
@@ -179,6 +193,7 @@ public partial class App : System.Windows.Application
         _mainViewModel = new MainWindowViewModel(_refreshCoordinator, _settingsSession, agentUsage: _agentUsageSource, openCodeAuthReader: new OpenCodeAuthReader());
         _mainViewModel.RequestOpenLog += OpenUsageLogDialog;
         _mainViewModel.RequestOpenAbout += OpenAboutDialog;
+        _mainViewModel.IsUpdateCheckAvailable = !isStore;
         _mainViewModel.RequestCheckUpdates += () => _ = _updateCoordinator?.CheckAsync(interactive: true);
         _mainViewModel.RequestExit += ShutdownApp;
         _mainViewModel.RequestConnect += OpenConnectDialog;
@@ -232,10 +247,11 @@ public partial class App : System.Windows.Application
         _liveSettingsApplier.Apply(_settingsSession.Current);
 
         // 7b. Updates: asked about on every launch and from About > Check for updates
-        _updateCoordinator = CreateUpdateCoordinator();
+        // The Store copy makes no GitHub request of any kind: the Store delivers updates.
+        _updateCoordinator = isStore ? null : CreateUpdateCoordinator();
 
         // 8. Initial Window
-        var startMinimizedRequested = e.Args.Any(a => a is "--minimized" or "--tray" or "-m");
+        var startMinimizedRequested = e.Args.Any(a => a is "--minimized" or "--tray" or "-m") || _channel.LaunchedByStartupTask;
         if (!TrayPolicy.ShouldStartHidden(_settingsSession.Current, startMinimizedRequested))
         {
             SwitchToDashboardMode();
@@ -244,7 +260,7 @@ public partial class App : System.Windows.Application
         // Initial background fetch
         _ = _mainViewModel.RefreshAsync();
         _mainViewModel.RequestOpenCodeCheck();
-        _ = _updateCoordinator.CheckAsync(interactive: false);
+        _ = _updateCoordinator?.CheckAsync(interactive: false);
 
         _settingsSession.Changed += OnSettingsChanged;
     }
@@ -500,7 +516,8 @@ public partial class App : System.Windows.Application
     {
         Dispatcher.Invoke(() =>
         {
-            var vm = new AboutViewModel(new GitHubVersionChecker(_httpClient));
+            var storeChannel = _channel?.IsStorePackage == true;
+            var vm = new AboutViewModel(storeChannel ? null : new GitHubVersionChecker(_httpClient), storeChannel);
             vm.RequestInstall = release => _ = _updateCoordinator?.OfferAsync(release);
             var dialog = new AboutDialog(vm, page)
             {

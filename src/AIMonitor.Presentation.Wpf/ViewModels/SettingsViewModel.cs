@@ -440,6 +440,7 @@ public sealed class SettingsViewModel : ViewModelBase
 
     public async Task SaveAsync()
     {
+        string? startupFailure = null;
         IsSaving = true;
         try
         {
@@ -483,14 +484,33 @@ public sealed class SettingsViewModel : ViewModelBase
                     _startupRegistrar.Unregister();
                 }
             }
+            catch (InvalidOperationException ex)
+            {
+                // R-030: Windows can refuse the request (Store start-up task turned off by the user or policy).
+                // The other settings stay saved; the checkbox shows what Windows actually has, and the dialog stays open.
+                startupFailure = ex.Message;
+            }
             catch
             {
                 // Non-fatal if startup registration fails (e.g. registry restricted)
+            }
+
+            if (startupFailure is not null)
+            {
+                var actual = _startupRegistrar.GetRegistrationState() ?? false;
+                StartWithWindows = actual;
+                await _session.UpdateAsync(s => s with { StartWithWindows = actual }).ConfigureAwait(true);
             }
         }
         finally
         {
             IsSaving = false;
+        }
+
+        if (startupFailure is not null)
+        {
+            SaveFailed?.Invoke(startupFailure);
+            return;
         }
 
         RequestClose?.Invoke(true);
