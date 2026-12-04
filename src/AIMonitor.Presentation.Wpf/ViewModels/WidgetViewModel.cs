@@ -506,22 +506,16 @@ public sealed class WidgetViewModel : ViewModelBase
         StatusText = FormatStatus(lastUpdated, clock);
         var hasStatus = !string.IsNullOrEmpty(StatusText);
 
+        // A quota page without any second line (no model groups) gives that line to the arc.
+        var maxCaptionLines = _pagesByQuota && candidates.All(g => g.SubCaption.Length == 0) ? 1 : 2;
         var barLayout = _isBarStyle
             ? WidgetLayout.ComputeBars(_lastWidth, _lastHeight, candidates.Count, _lastHeaderHeight, _lastLineHeight, hasStatus)
             : default;
         var layout = _isBarStyle
-            ? new WidgetLayoutResult(
-                barLayout.Count, 0.0, 1, false, barLayout.TooSmall, _lastWidth - (2.0 * WidgetLayout.Margin))
+            ? new WidgetLayoutResult(barLayout.Count, 0.0, 1, false, barLayout.TooSmall, _lastWidth - (2.0 * WidgetLayout.Margin))
             : WidgetLayout.Compute(
-                _lastWidth,
-                _lastHeight,
-                candidates.Count,
-                _lastHeaderHeight,
-                _lastLineHeight,
-                hasStatus,
-                framed: true,
-                // A quota page without any second line (no model groups) gives that line to the arc.
-                maxCaptionLines: _pagesByQuota && candidates.All(g => g.SubCaption.Length == 0) ? 1 : 2);
+                _lastWidth, _lastHeight, candidates.Count, _lastHeaderHeight, _lastLineHeight, hasStatus,
+                framed: true, maxCaptionLines: maxCaptionLines);
 
         var gauges = candidates.Take(layout.Count).ToList();
         var newVisibleMeters = gauges.Where(g => g.Meter is not null).Select(g => g.Meter!).ToList();

@@ -65,6 +65,24 @@ internal static class Program
                 Capture(main, $"dashboard-{tab.ProviderId}-{theme}");
             }
 
+            // R-026/R-028: the Claude dashboard as a bar and at the medium and small gauge sizes. Existing renders
+            // above stay as they were; the appearance goes back to gauge/large afterwards.
+            vm.SelectedTab = vm.ClaudeTab;
+            foreach (var (name, style, size) in new[]
+            {
+                ("bar", AppSettings.MeterStyleBar, AppSettings.GaugeSizeLarge),
+                ("medium", AppSettings.MeterStyleGauge, AppSettings.GaugeSizeMedium),
+                ("small", AppSettings.MeterStyleGauge, AppSettings.GaugeSizeSmall),
+                ("bar-medium", AppSettings.MeterStyleBar, AppSettings.GaugeSizeMedium),
+                ("bar-small", AppSettings.MeterStyleBar, AppSettings.GaugeSizeSmall),
+            })
+            {
+                vm.ApplyAppearance(style, size);
+                Capture(main, $"dashboard-claude-{name}-{theme}");
+            }
+
+            vm.ApplyAppearance(AppSettings.MeterStyleGauge, AppSettings.GaugeSizeLarge);
+
             var detailTab = vm.ProviderTabs.Single(t => t.ProviderId == "openai");
             detailTab.UpdateFromSnapshot(new ProviderSnapshot("openai", true,
                 stats: [new Stat("A long workspace bucket · Plan", "Business", "Reported by Codex"),
@@ -183,6 +201,63 @@ internal static class Program
                     Capture(quotaWidget, $"widget-quota-{page.ToString().ToLowerInvariant()}-{size.Item1}x{size.Item2}-{theme}");
                     quotaWidget.Close();
                 }
+            }
+
+            // R-028: the widget as bar rows, at the three R-025 sizes and at the smallest height its fonts allow
+            // (the height is clamped up when the window loads), and the same for the quota pages.
+            var barSettings = settings with
+            {
+                WidgetOpacity = 1, WidgetAlwaysOnTop = false, WidgetRotationEnabled = false,
+                MeterStyle = AppSettings.MeterStyleBar,
+            };
+            foreach (var (label, width, height) in new[] { ("150xmin", 150d, 96d), ("150x140", 150d, 140d), ("230x175", 230d, 175d), ("300x300", 300d, 300d) })
+            {
+                var barVm = new WidgetViewModel(vm.ProviderTabs);
+                barVm.ApplySettings(barSettings);
+                var barWidget = new WidgetWindow { DataContext = barVm, Width = width, Height = height };
+                Capture(barWidget, $"widget-bar-{label}-{theme}");
+                barWidget.Close();
+
+                var barQuotaVm = new WidgetViewModel(vm.ProviderTabs);
+                barQuotaVm.ApplySettings(barSettings with { WidgetPages = AppSettings.WidgetPagesByQuota });
+                barQuotaVm.ShowPage(QuotaPage.Session);
+                var barQuotaWidget = new WidgetWindow { DataContext = barQuotaVm, Width = width, Height = height };
+                Capture(barQuotaWidget, $"widget-quota-bar-session-{label}-{theme}");
+                barQuotaWidget.Close();
+            }
+
+            // D15: one row locked, one stale, one without a percentage, one with a 40-character caption and sub-caption.
+            var longName = "Service with a very long name 40 chars";
+            var stateTabs = new[]
+            {
+                new ProviderTabViewModel("claude", "Claude"),
+                new ProviderTabViewModel("openai", "Codex"),
+                new ProviderTabViewModel("agy", "Antigravity"),
+                new ProviderTabViewModel("zz", longName),
+            };
+            var reset = now + new TimeSpan(2, 5, 9);
+            stateTabs[0].UpdateFromSnapshot(new ProviderSnapshot("claude", configured: true, meters:
+                [new Meter("session", "s", "Session", "5-hour window", 97.0, Severity.Critical, reset, lockedReason: "Limit reached")]), now);
+            stateTabs[1].UpdateFromSnapshot(new ProviderSnapshot("openai", configured: true, meters:
+                [new Meter("session", "s", "Session", "5-hour window", 55.0, Severity.Normal, reset)]), now);
+            stateTabs[2].UpdateFromSnapshot(new ProviderSnapshot("agy", configured: true, meters:
+                [new Meter("session", "s", "Session", "5-hour window", null, Severity.Normal, null)]), now);
+            stateTabs[3].UpdateFromSnapshot(new ProviderSnapshot("zz", configured: true, meters:
+                [new Meter("session", "s", "Session Sub-caption that is also forty chars", "5-hour window", 35.0, Severity.Normal, reset)]), now);
+            foreach (var (label, width, height) in new[] { ("230x175", 230d, 175d), ("300x300", 300d, 300d) })
+            {
+                var statesVm = new WidgetViewModel(stateTabs);
+                statesVm.ApplySettings(barSettings with { WidgetPages = AppSettings.WidgetPagesByQuota });
+                statesVm.ShowPage(QuotaPage.Session);
+                var statesWidget = new WidgetWindow { DataContext = statesVm, Width = width, Height = height };
+                statesWidget.Show();
+                // The second service's refresh fails after a good one: its reading stays on screen as Stale.
+                stateTabs[1].UpdateFromSnapshot(new ProviderSnapshot("openai", configured: false, error: "Refresh failed"), now);
+                statesVm.RefreshStatus(now);
+                Capture(statesWidget, $"widget-bar-states-{label}-{theme}");
+                statesWidget.Close();
+                stateTabs[1].UpdateFromSnapshot(new ProviderSnapshot("openai", configured: true, meters:
+                    [new Meter("session", "s", "Session", "5-hour window", 55.0, Severity.Normal, reset)]), now);
             }
 
             var settingsVm = new SettingsViewModel(session, new SampleStartup(), _ => { });
