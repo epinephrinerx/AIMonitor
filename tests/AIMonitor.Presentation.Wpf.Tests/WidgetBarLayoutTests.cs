@@ -4,7 +4,7 @@ using AIMonitor.Presentation.Wpf.ViewModels;
 namespace AIMonitor.Presentation.Wpf.Tests;
 
 /// <summary>
-/// R-028 phase 1 (spec S9 / D12, S10): WidgetLayout.ComputeBars and the widget's bar path.
+/// R-028 phase 1 (spec S9 / D12 / D20, S10): WidgetLayout.ComputeBars and the widget's bar path.
 /// All expected numbers are hand-calculated from the S9 definitions with the existing constants
 /// Margin = 11, Gap = 6, FramePad = 5 and the spec's BarTrack = 6, at header 16, line 12:
 /// room = h − (11 + 16 + 5) − 11 − footer, footer = 12 + 4 = 16 when hasStatus;
@@ -130,6 +130,37 @@ public sealed class WidgetBarLayoutTests
         Assert.Equal(2, result.Count);
         Assert.Equal(Full, result.RowHeight);
         Assert.True(result.ShowDetail);
+        Assert.False(result.TooSmall);
+    }
+
+    [Fact]
+    public void ComputeBars_FooterAtH158_CompactGainsNothing_KeepsTwoFullRows()
+    {
+        // D20: h 158, header 16, line 12, meters 3, hasStatus true → (2, 46, true, false).
+        // Hand: room = 158 − (11 + 16 + 5) − 11 − (12 + 4) = 99;
+        // fit(46) = floor((99 + 6) / (46 + 6)) = floor(105/52) = 2 < meters 3;
+        // fit(31) = floor(105/37) = 2 — compact gains no row (2 > 2 is false) → nFull ≥ 1 branch:
+        // (2, 46, true, false).
+        var result = WidgetLayout.ComputeBars(230.0, 158.0, 3, Header, Line, hasStatus: true);
+
+        Assert.Equal(2, result.Count);
+        Assert.Equal(Full, result.RowHeight);
+        Assert.True(result.ShowDetail);
+        Assert.False(result.TooSmall);
+    }
+
+    [Fact]
+    public void ComputeBars_H158WithoutFooter_CompactGainsARow_ThreeCompactRows()
+    {
+        // D20 contrast: the same case without the footer is (3, 31, false, false).
+        // Hand: room = 158 − (11 + 16 + 5) − 11 = 115;
+        // fit(46) = floor(121/52) = 2 < meters 3; fit(31) = floor(121/37) = 3 > 2 →
+        // (min(3, 3), 31, false, false). The 16 px footer is what flips the outcome.
+        var result = WidgetLayout.ComputeBars(230.0, 158.0, 3, Header, Line, hasStatus: false);
+
+        Assert.Equal(3, result.Count);
+        Assert.Equal(Compact, result.RowHeight);
+        Assert.False(result.ShowDetail);
         Assert.False(result.TooSmall);
     }
 

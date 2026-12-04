@@ -10,8 +10,8 @@ using AIMonitor.TestSupport;
 namespace AIMonitor.Presentation.Wpf.Tests;
 
 /// <summary>
-/// R-026/R-028 phase 1 (spec S2, S4, S5, S6, D2, D13, D14): the Appearance settings preview/save/cancel
-/// like WidgetPages, reach both view models through LiveSettingsApplier, and MeterSizing and
+/// R-026/R-028 phase 1 (spec S2, S4, S5, S6, D2, D13, D14, D16, D20): the Appearance settings preview/save/cancel
+/// like WidgetPages, reach both view models through LiveSettingsApplier and AppearanceApplier, and MeterSizing and
 /// MainWindowViewModel carry the spec's exact metrics. Expected values come from the spec only.
 /// </summary>
 public sealed class AppearanceTests
@@ -206,6 +206,23 @@ public sealed class AppearanceTests
         Assert.Equal(new Thickness(12, 10, 12, 10), fixture.Main.CardPadding);
     }
 
+    [Theory]
+    [InlineData("medium", 12.0, 11.0, 12.0, 14.0)] // D2 medium → 12, 11, 12, 14
+    [InlineData("small", 11.0, 10.0, 11.0, 13.0)] // D2 small → 11, 10, 11, 13
+    public async Task MainWindowViewModel_ApplyAppearance_SetsTheSpecTextSizes(string gaugeSize, double severity, double reset, double barTitle, double barValue)
+    {
+        // D20/D2: the view model exposes MeterMetrics' text sizes after ApplyAppearance (D13: resulting state).
+        // Values hand-copied from the D2 rows: SeverityFont, ResetFont, BarTitleFont, BarValueFont.
+        await using var fixture = new MainViewModelFixture();
+
+        fixture.Main.ApplyAppearance("gauge", gaugeSize);
+
+        Assert.Equal(severity, fixture.Main.SeverityFont);
+        Assert.Equal(reset, fixture.Main.ResetFont);
+        Assert.Equal(barTitle, fixture.Main.BarTitleFont);
+        Assert.Equal(barValue, fixture.Main.BarValueFont);
+    }
+
     [Fact]
     public async Task MainWindowViewModel_ApplyAppearance_RaisesNotificationsOnlyWhenValuesChange()
     {
@@ -238,6 +255,69 @@ public sealed class AppearanceTests
         Assert.DoesNotContain(nameof(MainWindowViewModel.GaugeHeight), changes);
         Assert.DoesNotContain(nameof(MainWindowViewModel.BarThickness), changes);
         Assert.DoesNotContain(nameof(MainWindowViewModel.CardPadding), changes);
+    }
+
+    [Fact]
+    public async Task MainWindowViewModel_SizeChangeLargeToMedium_NotifiesExactlyTheChangedProperties()
+    {
+        // D20: large → medium raises PropertyChanged for exactly the properties whose value changed.
+        // Hand (S5/D2): GaugeHeight 190→150, BarThickness 12→9, CardPadding (12,10)→(10,8),
+        // BarTitleFont 13→12, BarValueFont 15→14 — five changes. SeverityFont 12→12 and ResetFont 11→11
+        // are equal at large and medium (D2) and IsBarStyle stays gauge (S6) → no notification for them.
+        await using var fixture = new MainViewModelFixture();
+        var main = fixture.Main;
+        main.ApplyAppearance("gauge", "large"); // the baseline state (S6: fresh equals gauge/large)
+
+        var raised = new List<string>();
+        main.PropertyChanged += (_, e) => raised.Add(e.PropertyName!);
+
+        main.ApplyAppearance("gauge", "medium");
+
+        // Ordinal-sorted; set equality with duplicates kept, so a repeated or extra notification fails too.
+        string[] expected =
+        [
+            nameof(MainWindowViewModel.BarThickness),
+            nameof(MainWindowViewModel.BarTitleFont),
+            nameof(MainWindowViewModel.BarValueFont),
+            nameof(MainWindowViewModel.CardPadding),
+            nameof(MainWindowViewModel.GaugeHeight),
+        ];
+        Assert.Equal(expected, raised.OrderBy(static n => n, StringComparer.Ordinal));
+        Assert.DoesNotContain(nameof(MainWindowViewModel.SeverityFont), raised);
+        Assert.DoesNotContain(nameof(MainWindowViewModel.ResetFont), raised);
+        Assert.DoesNotContain(nameof(MainWindowViewModel.IsBarStyle), raised);
+    }
+
+    [Fact]
+    public async Task MainWindowViewModel_SizeChangeMediumToSmall_NotifiesExactlyTheChangedProperties()
+    {
+        // D20: medium → small also raises SeverityFont and ResetFont, which were silent large→medium.
+        // Hand (S5/D2): GaugeHeight 150→110, BarThickness 9→6, CardPadding (10,8)→(8,6),
+        // BarTitleFont 12→11, BarValueFont 14→13, SeverityFont 12→11, ResetFont 11→10 — seven changes;
+        // IsBarStyle stays gauge → not notified.
+        await using var fixture = new MainViewModelFixture();
+        var main = fixture.Main;
+        main.ApplyAppearance("gauge", "medium"); // the baseline state
+
+        var raised = new List<string>();
+        main.PropertyChanged += (_, e) => raised.Add(e.PropertyName!);
+
+        main.ApplyAppearance("gauge", "small");
+
+        string[] expected =
+        [
+            nameof(MainWindowViewModel.BarThickness),
+            nameof(MainWindowViewModel.BarTitleFont),
+            nameof(MainWindowViewModel.BarValueFont),
+            nameof(MainWindowViewModel.CardPadding),
+            nameof(MainWindowViewModel.GaugeHeight),
+            nameof(MainWindowViewModel.ResetFont),
+            nameof(MainWindowViewModel.SeverityFont),
+        ];
+        Assert.Equal(expected, raised.OrderBy(static n => n, StringComparer.Ordinal));
+        Assert.Contains(nameof(MainWindowViewModel.SeverityFont), raised);
+        Assert.Contains(nameof(MainWindowViewModel.ResetFont), raised);
+        Assert.DoesNotContain(nameof(MainWindowViewModel.IsBarStyle), raised);
     }
 
     // ---- S4: LiveSettingsApplier ----
@@ -312,6 +392,31 @@ public sealed class AppearanceTests
         fixture.Applier.Apply(new AppSettings { MeterStyle = "gauge", GaugeSize = "medium" });
         Assert.Equal(3, fixture.Widget.ApplySettingsCallCount);
         Assert.False(fixture.Widget.IsBarStyle);
+    }
+
+    // ---- D16: AppearanceApplier reaches the main window ----
+
+    [Fact]
+    public async Task AppearanceApplier_WithMainViewModel_ApplyDrivesMainWindowAppearance_EveryTime()
+    {
+        // D16: AppearanceApplier gains a last optional ctor parameter MainWindowViewModel? mainViewModel = null
+        // and Apply calls mainViewModel?.ApplyAppearance(settings.MeterStyle, settings.GaugeSize) every time
+        // (after the theme step). App.xaml.cs passes _mainViewModel, so a settings preview reaches the main window.
+        // Hand (S5/S6): bar + small → IsBarStyle true (only "bar"), GaugeHeight 110 (small row);
+        // then gauge + large → false / 190, proving every Apply re-drives, not only a changed one.
+        // Fails (does not even compile) until the D16 constructor lands — expected per the decision note.
+        await using var fixture = new MainViewModelFixture();
+        var applier = new AppearanceApplier(_ => { }, null, (_, _) => { }, 0, 0, fixture.Main);
+
+        applier.Apply(new AppSettings { MeterStyle = AppSettings.MeterStyleBar, GaugeSize = AppSettings.GaugeSizeSmall });
+
+        Assert.True(fixture.Main.IsBarStyle);
+        Assert.Equal(110.0, fixture.Main.GaugeHeight); // S5 small
+
+        applier.Apply(new AppSettings { MeterStyle = AppSettings.MeterStyleGauge, GaugeSize = AppSettings.GaugeSizeLarge });
+
+        Assert.False(fixture.Main.IsBarStyle);
+        Assert.Equal(190.0, fixture.Main.GaugeHeight); // S5 large
     }
 
     // ---- D14: Settings dialog Appearance combos ----
