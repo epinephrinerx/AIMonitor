@@ -197,7 +197,7 @@ public sealed class QuotaPagesTests
 
         var section = Assert.Single(sections);
         Assert.Equal("Antigravity", section.Heading);
-        Assert.DoesNotContain(" — ", section.Heading);
+        Assert.DoesNotContain(" — ", section.Heading, StringComparison.Ordinal);
         Assert.Equal(new string('E', 59) + "…", Assert.Single(section.Meters).Subtitle);
     }
 

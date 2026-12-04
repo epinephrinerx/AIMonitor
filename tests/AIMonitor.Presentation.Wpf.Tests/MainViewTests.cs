@@ -287,7 +287,7 @@ public sealed class MainViewTests
         // persisted settings alone. Checked in both views so the guard cannot outlive a replacement.
         await using var fixture = new Fixture(new AppSettings());
         var main = fixture.Main;
-        main.SelectedTabItem = main.ClaudeTab; // a user click (persists, as today)
+        main.SelectedTabItem = main.ClaudeTab; // a user click — a no-op here: the fixture starts with ClaudeTab selected (AppSettings default ActiveProvider "claude") and the setter returns early on the same reference, as before R-027
         await fixture.Session.FlushAsync();
         var itemEvents = 0;
         main.PropertyChanged += (_, e) =>
@@ -315,8 +315,10 @@ public sealed class MainViewTests
         Assert.Equal(1, itemEvents);
 
         await fixture.Session.FlushAsync();
-        // Two clicks saved "claude"; the null writes and the mapping saved nothing (E2).
-        Assert.Equal(2, fixture.Store.SavedSettings.Count);
+        // Exactly one save: the re-select click persisted "claude" — the first click hit the
+        // already-selected ClaudeTab (same-reference early return, so it persisted nothing, as before
+        // R-027) and the null writes and the mapping saved nothing either (E2).
+        Assert.Single(fixture.Store.SavedSettings);
     }
 
     [Fact]
@@ -475,7 +477,7 @@ public sealed class MainViewTests
         Assert.Same(main.ClaudeTab.Meters[2], Assert.Single(other.Meters));
 
         // E12: the not-set-up AGY tab (snapshot, setup card, no error) contributes nothing anywhere.
-        Assert.DoesNotContain("Antigravity", session.Select(static s => s.Heading));
+        Assert.DoesNotContain("Antigravity", session.Select(static s => s.Heading), StringComparer.Ordinal);
 
         // Q8: the service view keeps plain sections — MeterSection.ProviderId defaults to "".
         Assert.All(main.ClaudeTab.MeterSections, static s => Assert.Equal("", s.ProviderId));
