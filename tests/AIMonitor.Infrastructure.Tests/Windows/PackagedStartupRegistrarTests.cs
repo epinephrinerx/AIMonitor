@@ -5,7 +5,7 @@ using AIMonitor.Infrastructure.Windows;
 namespace AIMonitor.Infrastructure.Tests.Windows;
 
 /// <summary>
-/// R-030 S3, G5, G6, G9, G15, G16: Packaged startup registration through an injected IStartupTaskHandle.
+/// R-030 S3, G5, G6, G9, G15, G16, G21: Packaged startup registration through an injected IStartupTaskHandle.
 /// Expected values come from Docs/SPEC_R030.md only.
 /// </summary>
 public sealed class PackagedStartupRegistrarTests
@@ -15,6 +15,9 @@ public sealed class PackagedStartupRegistrarTests
 
     private const string DisableFailedMessage =
         "Windows could not turn off start-up for AIMonitor.";
+
+    private const string DisabledByPolicyMessage =
+        "Start-up for AIMonitor is set by your organisation and cannot be turned off here.";
 
     [Fact]
     public void StartupTaskId_MatchesManifestConstant()
@@ -154,6 +157,25 @@ public sealed class PackagedStartupRegistrarTests
         Assert.Equal(1, handle.DisableCalls);
     }
 
+    [Theory]
+    [InlineData(PackagedStartupState.Enabled)]
+    [InlineData(PackagedStartupState.EnabledByPolicy)]
+    public void Unregister_WhenStateAfterDisableRemainsEnabled_ThrowsExactInvalidOperationException(
+        PackagedStartupState remainingState)
+    {
+        var handle = new FakeStartupTaskHandle
+        {
+            State = remainingState,
+            StateAfterDisable = remainingState,
+        };
+        var registrar = new PackagedStartupRegistrar(handle);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => registrar.Unregister());
+
+        Assert.Equal(DisabledByPolicyMessage, ex.Message);
+        Assert.Equal(1, handle.DisableCalls);
+    }
+
     [Fact]
     public void AllHandleCalls_RunOffCallingSynchronizationContextViaThreadPool()
     {
@@ -216,6 +238,7 @@ public sealed class PackagedStartupRegistrarTests
     private sealed class FakeStartupTaskHandle : IStartupTaskHandle
     {
         public PackagedStartupState State { get; set; } = PackagedStartupState.Disabled;
+        public PackagedStartupState? StateAfterDisable { get; set; }
         public PackagedStartupState RequestEnableResult { get; set; } = PackagedStartupState.Enabled;
         public Exception? GetStateException { get; set; }
         public Exception? RequestEnableException { get; set; }
@@ -270,6 +293,15 @@ public sealed class PackagedStartupRegistrarTests
             if (DisableException is not null)
             {
                 throw DisableException;
+            }
+
+            if (StateAfterDisable is { } nextState)
+            {
+                State = nextState;
+            }
+            else if (State == PackagedStartupState.Enabled)
+            {
+                State = PackagedStartupState.Disabled;
             }
         }
     }

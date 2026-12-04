@@ -23,6 +23,7 @@ ASSETS_DIR = MSIX_DIR / "Assets"
 MANIFEST_TEMPLATE_PATH = MSIX_DIR / "AppxManifest.template.xml"
 STORE_IDENTITY_PATH = MSIX_DIR / "store-identity.json"
 PACKAGE_SCRIPT_PATH = ROOT / "scripts" / "package-msix.ps1"
+DEV_INSTALL_SCRIPT_PATH = ROOT / "scripts" / "msix-dev-install.ps1"
 DIRECTORY_BUILD_PROPS_PATH = ROOT / "Directory.Build.props"
 PACKAGED_REGISTRAR_PATH = ROOT / "src" / "AIMonitor.Infrastructure" / "Windows" / "PackagedStartupRegistrar.cs"
 
@@ -30,6 +31,7 @@ NS_DEFAULT = "http://schemas.microsoft.com/appx/manifest/foundation/windows10"
 NS_UAP = "http://schemas.microsoft.com/appx/manifest/uap/windows10"
 NS_UAP5 = "http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
 NS_RESCAP = "http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+NS_DESKTOP6 = "http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
 
 EXPECTED_STORE_IDENTITY = {
     "IdentityName": "PenguinStudio.AIMonitor",
@@ -142,13 +144,17 @@ class MsixManifestAndAssetsTests(unittest.TestCase):
                 "uap": NS_UAP,
                 "uap5": NS_UAP5,
                 "rescap": NS_RESCAP,
+                "desktop6": NS_DESKTOP6,
             },
             namespaces,
         )
 
         root = ET.fromstring(rendered)
         self.assertEqual(f"{{{NS_DEFAULT}}}Package", root.tag)
-        self.assertEqual({"uap", "uap5", "rescap"}, set(root.attrib.get("IgnorableNamespaces", "").split()))
+        self.assertEqual(
+            {"uap", "uap5", "rescap", "desktop6"},
+            set(root.attrib.get("IgnorableNamespaces", "").split()),
+        )
 
         identity_el = root.find(f"{{{NS_DEFAULT}}}Identity")
         self.assertIsNotNone(identity_el)
@@ -164,6 +170,14 @@ class MsixManifestAndAssetsTests(unittest.TestCase):
         self.assertEqual(identity["PublisherDisplayName"], props_el.findtext(f"{{{NS_DEFAULT}}}PublisherDisplayName"))
         logo_rel = props_el.findtext(f"{{{NS_DEFAULT}}}Logo")
         self.assertEqual(r"Assets\StoreLogo.png", logo_rel)
+        self.assertEqual(
+            "disabled",
+            props_el.findtext(f"{{{NS_DESKTOP6}}}FileSystemWriteVirtualization"),
+        )
+        self.assertEqual(
+            "disabled",
+            props_el.findtext(f"{{{NS_DESKTOP6}}}RegistryWriteVirtualization"),
+        )
 
         tdf_el = root.find(f"{{{NS_DEFAULT}}}Dependencies/{{{NS_DEFAULT}}}TargetDeviceFamily")
         self.assertIsNotNone(tdf_el)
@@ -219,9 +233,10 @@ class MsixManifestAndAssetsTests(unittest.TestCase):
         self.assertEqual(match.group(1), startup_el.attrib.get("TaskId"))
         self.assertEqual("AIMonitorStartup", startup_el.attrib.get("TaskId"))
 
-        cap_el = root.find(f"{{{NS_DEFAULT}}}Capabilities/{{{NS_RESCAP}}}Capability")
-        self.assertIsNotNone(cap_el)
-        self.assertEqual("runFullTrust", cap_el.attrib.get("Name"))
+        cap_els = root.findall(f"{{{NS_DEFAULT}}}Capabilities/{{{NS_RESCAP}}}Capability")
+        cap_names = {el.attrib.get("Name") for el in cap_els}
+        self.assertIn("runFullTrust", cap_names)
+        self.assertIn("unvirtualizedResources", cap_names)
 
     def test_msix_assets_exist_with_exact_pixel_sizes(self):
         for filename, expected_size in EXPECTED_ASSETS.items():
@@ -241,6 +256,16 @@ class PackageMsixScriptTests(unittest.TestCase):
         (pub_dir / "LICENSE").write_text("Synthetic GPL-3.0 text\n", encoding="utf-8")
         (pub_dir / "THIRD-PARTY-NOTICES.md").write_text("Synthetic notices\n", encoding="utf-8")
         return pub_dir, exe_bytes
+
+    def _write_identity(self, parent: Path, identity: dict[str, str] | None = None) -> Path:
+        payload = identity or {
+            "IdentityName": "Example.TestAIMonitor",
+            "Publisher": "CN=11111111-2222-3333-4444-555555555555",
+            "PublisherDisplayName": "Example Studio",
+        }
+        identity_path = parent / "identity.json"
+        identity_path.write_text(json.dumps(payload), encoding="utf-8")
+        return identity_path
 
     def _run_package_script(
         self,
@@ -387,6 +412,155 @@ class PackageMsixScriptTests(unittest.TestCase):
 
             with zipfile.ZipFile(msixupload_path, "r") as upload_zip:
                 self.assertEqual([msix_path.name], upload_zip.namelist())
+
+    def test_stage_only_refuses_non_empty_stage_without_marker_and_keeps_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pub_dir, _ = self._create_synthetic_publish_dir(root)
+            stage_dir = root / "stage"
+            stage_dir.mkdir()
+            kept_file = stage_dir / "keep-me.txt"
+            kept_file.write_text("user content", encoding="utf-8")
+            kept_nested = stage_dir / "nested"
+            kept_nested.mkdir()
+            (kept_nested / "data.bin").write_bytes(b"\x01\x02\x03")
+            out_dir = root / "out"
+            identity_path = self._write_identity(root)
+
+            result = self._run_package_script(pub_dir, stage_dir, out_dir, identity_path, "2.1.0", stage_only=True)
+
+            self.assertNotEqual(0, result.returncode)
+            self.assertTrue(kept_file.is_file())
+            self.assertEqual("user content", kept_file.read_text(encoding="utf-8"))
+            self.assertEqual(b"\x01\x02\x03", (kept_nested / "data.bin").read_bytes())
+            self.assertFalse((stage_dir / "AppxManifest.xml").exists())
+
+    def test_stage_only_refuses_stage_dir_equal_to_or_inside_publish_dir_and_keeps_publish_files(self):
+        cases = (
+            ("equal_to_publish", lambda pub: pub),
+            ("inside_publish", lambda pub: pub / "nested-stage"),
+        )
+        for case, choose_stage in cases:
+            with self.subTest(case=case):
+                with tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    pub_dir, exe_bytes = self._create_synthetic_publish_dir(root)
+                    stage_dir = choose_stage(pub_dir)
+                    out_dir = root / "out"
+                    identity_path = self._write_identity(root)
+
+                    result = self._run_package_script(
+                        pub_dir, stage_dir, out_dir, identity_path, "2.1.0", stage_only=True
+                    )
+
+                    self.assertNotEqual(0, result.returncode)
+                    self.assertEqual(exe_bytes, (pub_dir / "AIUsageMonitor.exe").read_bytes())
+                    self.assertTrue((pub_dir / "README.md").is_file())
+                    self.assertTrue((pub_dir / "LICENSE").is_file())
+                    self.assertTrue((pub_dir / "THIRD-PARTY-NOTICES.md").is_file())
+
+    def test_stage_only_cleans_and_reuses_stage_with_marker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pub_dir, exe_bytes = self._create_synthetic_publish_dir(root)
+            stage_dir = root / "stage"
+            stage_dir.mkdir()
+            (stage_dir / ".msix-stage").write_text("", encoding="utf-8")
+            stale_file = stage_dir / "stale.txt"
+            stale_file.write_text("stale", encoding="utf-8")
+            stale_dir = stage_dir / "stale-dir"
+            stale_dir.mkdir()
+            (stale_dir / "old.bin").write_bytes(b"old")
+            out_dir = root / "out"
+            identity_path = self._write_identity(root)
+
+            result = self._run_package_script(pub_dir, stage_dir, out_dir, identity_path, "2.1.0", stage_only=True)
+
+            self.assertEqual(0, result.returncode, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}")
+            self.assertFalse(stale_file.exists())
+            self.assertFalse(stale_dir.exists())
+            self.assertEqual(exe_bytes, (stage_dir / "AIUsageMonitor.exe").read_bytes())
+            self.assertTrue((stage_dir / "AppxManifest.xml").is_file())
+
+    def test_stage_only_placeholder_check_is_case_sensitive_exact_uppercase(self):
+        cases = (
+            (
+                "todo",
+                {
+                    "IdentityName": "Example.todo",
+                    "Publisher": "CN=11111111-2222-3333-4444-555555555555",
+                    "PublisherDisplayName": "todo",
+                },
+            ),
+            (
+                "lowercase_placeholder",
+                {
+                    "IdentityName": "Example.placeholder",
+                    "Publisher": "CN=placeholder",
+                    "PublisherDisplayName": "placeholder",
+                },
+            ),
+        )
+        for case, identity in cases:
+            with self.subTest(case=case):
+                with tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    pub_dir, _ = self._create_synthetic_publish_dir(root)
+                    stage_dir = root / "stage"
+                    out_dir = root / "out"
+                    identity_path = self._write_identity(root, identity)
+
+                    result = self._run_package_script(
+                        pub_dir, stage_dir, out_dir, identity_path, "2.1.0", stage_only=True
+                    )
+
+                    self.assertEqual(0, result.returncode, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}")
+                    manifest_path = stage_dir / "AppxManifest.xml"
+                    self.assertTrue(manifest_path.is_file())
+                    manifest_root = ET.fromstring(manifest_path.read_text(encoding="utf-8"))
+                    identity_el = manifest_root.find(f"{{{NS_DEFAULT}}}Identity")
+                    self.assertIsNotNone(identity_el)
+                    self.assertEqual(identity["IdentityName"], identity_el.attrib.get("Name"))
+
+    def test_full_run_resources_pri_does_not_mention_msix_stage_marker(self):
+        has_tools = find_windows_sdk_tools() is not None or (
+            shutil.which("makeappx.exe") is not None and shutil.which("makepri.exe") is not None
+        )
+        if not has_tools:
+            self.skipTest("makeappx.exe / makepri.exe not found via KitsRoot10 or PATH")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pub_dir, _ = self._create_synthetic_publish_dir(root)
+            stage_dir = root / "stage"
+            out_dir = root / "out"
+            identity_path = self._write_identity(root)
+
+            result = self._run_package_script(pub_dir, stage_dir, out_dir, identity_path, "2.1.0", stage_only=False)
+
+            self.assertEqual(0, result.returncode, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}")
+            pri_path = stage_dir / "resources.pri"
+            self.assertTrue(pri_path.is_file())
+            pri_bytes = pri_path.read_bytes()
+            self.assertNotIn(b".msix-stage", pri_bytes)
+            self.assertNotIn(".msix-stage".encode("utf-16-le"), pri_bytes)
+            self.assertNotIn(".msix-stage".encode("utf-16-be"), pri_bytes)
+
+            with zipfile.ZipFile(out_dir / "AIMonitor_2.1.0_x64.msix", "r") as msix_zip:
+                self.assertNotIn(".msix-stage", msix_zip.namelist())
+
+
+class MsixDevInstallScriptTests(unittest.TestCase):
+    def test_remove_filters_on_is_development_mode(self):
+        self.assertTrue(DEV_INSTALL_SCRIPT_PATH.is_file(), f"Missing {DEV_INSTALL_SCRIPT_PATH}")
+        script_text = DEV_INSTALL_SCRIPT_PATH.read_text(encoding="utf-8")
+        # Strip single-line PowerShell comments so only executable code counts.
+        code_only = re.sub(r"(?m)#.*$", "", script_text)
+        self.assertRegex(code_only, r"\$Remove\b")
+        self.assertRegex(
+            code_only,
+            r"Get-AppxPackage[\s\S]*\bIsDevelopmentMode\b[\s\S]*Remove-AppxPackage",
+        )
 
 
 if __name__ == "__main__":

@@ -99,18 +99,23 @@ public sealed class StartupSettingsReconcilerTests
     }
 
     [Fact]
-    public async Task FreshDefaultRegistrationFailure_DoesNotOverwriteSettings()
+    public async Task FreshDefaultRegistrationFailure_SyncsStartWithWindowsToWindowsState()
     {
-        var initial = new AppSettings();
+        var initial = new AppSettings { StartWithWindows = true };
         var store = new BlockingSettingsStore(initial);
         store.Release();
         using var session = new SettingsSession(store, initial);
         var registrar = new Registrar(false) { FailRegister = true };
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => StartupSettingsReconciler.ReconcileAsync(session, registrar, @"C:\fixtures\AIUsageMonitor.exe", firstLaunch: true));
+        await StartupSettingsReconciler.ReconcileAsync(
+            session,
+            registrar,
+            @"C:\fixtures\AIUsageMonitor.exe",
+            firstLaunch: true);
 
-        Assert.True(session.Current.StartWithWindows);
-        Assert.Empty(store.SavedSettings);
+        Assert.False(session.Current.StartWithWindows);
+        Assert.Single(store.SavedSettings);
+        Assert.False(store.SavedSettings[0].StartWithWindows);
     }
 
     [Fact]
