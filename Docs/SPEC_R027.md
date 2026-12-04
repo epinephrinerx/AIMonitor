@@ -61,6 +61,7 @@ Phase 2 of 3. Coding Owner: Claude Code (Opus 5.5).
 | E16 (R2) | `ServiceLogoView` subscribes to `ThemeManager.Instance.ThemeChanged` and calls `InvalidateVisual()` (same pattern as `MeterBar`, D17), unsubscribing on unload. |
 | E17 (R1-F3) | Remove `QuotaPages.HasAny`. |
 | E18 (R-026 reopened) | Gauge title inside the arc (all sizes): when the title is wider than the free width inside the arc at that size, it is trimmed with "…" to fit (no wrapping, no font change). Titles that already fit render pixel-identically, so existing renders do not change except where a title used to overlap the arc. |
+| E18b (revises E18, after Coding Owner looked at the fix-round renders) | One-line trimming lost too much ("Gemini Models · Session" became "Gemini…" at Large). Keep the existing title wrap (up to two lines) and fit it instead: each line's wrap width is the free width inside the arc **at that line's row** (the same chord model as `ComputeCaptionFreeWidth`); only when the text still does not fit in two lines is the second line trimmed with "…". Renders where no title touched the arc before (all Large and Medium fixtures, incl. `dashboard-agy-*`) must stay pixel-identical to base; only renders where a title overlapped the arc may change. |
 | — (R1-F2) | Accepted: quota pages may rebuild several times per refresh; correctness is unaffected. |
 
 ## Out of scope
