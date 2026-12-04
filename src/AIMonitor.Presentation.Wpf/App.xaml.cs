@@ -102,8 +102,7 @@ public partial class App : System.Windows.Application
         if (!_settingsStore.Exists && !AppDataLocation.RunsLegacyMigration(isStore))
         {
             // Store copy: a fresh profile; the legacy registry is never read.
-            firstLaunch = true;
-            await _settingsStore.SaveAsync(new AppSettings());
+            firstLaunch = await StoreProfileInitializer.InitializeAsync(_settingsStore);
         }
         else if (!_settingsStore.Exists)
         {
@@ -251,7 +250,7 @@ public partial class App : System.Windows.Application
         _updateCoordinator = isStore ? null : CreateUpdateCoordinator();
 
         // 8. Initial Window
-        var startMinimizedRequested = e.Args.Any(a => a is "--minimized" or "--tray" or "-m") || _channel.LaunchedByStartupTask;
+        var startMinimizedRequested = TrayPolicy.IsStartHiddenRequested(e.Args, _channel.LaunchedByStartupTask);
         if (!TrayPolicy.ShouldStartHidden(_settingsSession.Current, startMinimizedRequested))
         {
             SwitchToDashboardMode();

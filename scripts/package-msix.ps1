@@ -44,6 +44,7 @@ $ErrorActionPreference = 'Stop'
 $Root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $MsixSource = Join-Path $Root 'installer\msix'
 if (-not $PublishDir)   { $PublishDir   = Join-Path $Root 'publish\win-x64' }
+$guardStage = -not $StageDir
 if (-not $StageDir)     { $StageDir     = Join-Path $Root 'artifacts\msix\stage' }
 if (-not $OutputDir)    { $OutputDir    = Join-Path $Root 'installer_out' }
 if (-not $IdentityPath) { $IdentityPath = Join-Path $MsixSource 'store-identity.json' }
@@ -95,25 +96,18 @@ function Find-Document([string[]]$names) {
 
 # -- Stage ------------------------------------------------------------------------------------------
 Step 'Stage'
-# Path guards: a stage inside the repository may be cleaned only when no folder from the repository root down to it
-# is a junction or symbolic link; a stage elsewhere only when it is new, empty or carries our own marker file.
+# Path guards (G12) apply to the default stage artifacts\msix\stage: artifacts, artifacts\msix and the stage must be
+# inside the repository and none may be a junction or symbolic link. An explicit -StageDir may be any folder
+# (it is still refused when it is itself a junction or symbolic link).
 $marker = Join-Path $StageDir '.msix-stage'
-$rootPrefix = $Root.TrimEnd('\') + '\'
-if ($StageDir.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+if ($guardStage) {
     $walk = $Root.TrimEnd('\')
-    foreach ($part in $StageDir.Substring($rootPrefix.Length).Split('\')) {
+    foreach ($part in 'artifacts', 'msix', 'stage') {
         $walk = Join-Path $walk $part
         if (Test-ReparsePoint $walk) { throw "Stage path must not pass through a junction or symbolic link: $walk" }
     }
 }
-else {
-    if (Test-ReparsePoint $StageDir) { throw 'Stage folder must not be a junction or symbolic link.' }
-    if ((Test-Path -LiteralPath $StageDir) -and
-        (Get-ChildItem -LiteralPath $StageDir -Force | Select-Object -First 1) -and
-        -not (Test-Path -LiteralPath $marker)) {
-        throw "Refusing to clean a stage folder outside the repository that this script did not create: $StageDir"
-    }
-}
+elseif (Test-ReparsePoint $StageDir) { throw 'Stage folder must not be a junction or symbolic link.' }
 if (Test-Path -LiteralPath $StageDir) { Remove-Item -LiteralPath $StageDir -Recurse -Force }
 New-Item -ItemType Directory -Path $StageDir | Out-Null
 Set-Content -LiteralPath $marker -Value 'Created by scripts/package-msix.ps1' -Encoding ascii
@@ -143,14 +137,19 @@ if ($MakeAppxPath) {
     $makeappx = (Get-Command $MakeAppxPath -ErrorAction Stop).Source
 }
 else {
-    $found = Get-Command makeappx.exe -ErrorAction SilentlyContinue
-    $makeappx = if ($found) { $found.Source } else {
-        $kits = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
-        $hit = if (Test-Path -LiteralPath $kits) {
-            Get-ChildItem -LiteralPath $kits -Recurse -Filter makeappx.exe -ErrorAction SilentlyContinue |
-                Where-Object { $_.FullName -match '\\x64\\' } | Sort-Object FullName -Descending | Select-Object -First 1
-        }
-        if ($hit) { $hit.FullName }
+    # Windows SDK: KitsRoot10 from the registry, newest bin\<version>\x64; PATH as a fallback.
+    $makeappx = $null
+    $kitsKey = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows Kits\Installed Roots'
+    $kitsRoot = if (Test-Path -LiteralPath $kitsKey) { (Get-ItemProperty -LiteralPath $kitsKey).KitsRoot10 }
+    if ($kitsRoot -and (Test-Path -LiteralPath (Join-Path $kitsRoot 'bin'))) {
+        $hit = Get-ChildItem -LiteralPath (Join-Path $kitsRoot 'bin') -Directory |
+            Where-Object { $_.Name -match '^\d+\.\d+\.\d+\.\d+$' -and (Test-Path -LiteralPath (Join-Path $_.FullName 'x64\makeappx.exe')) } |
+            Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
+        if ($hit) { $makeappx = Join-Path $hit.FullName 'x64\makeappx.exe' }
+    }
+    if (-not $makeappx) {
+        $found = Get-Command makeappx.exe -ErrorAction SilentlyContinue
+        if ($found) { $makeappx = $found.Source }
     }
 }
 if (-not $makeappx) { throw 'makeappx.exe not found. Install the Windows SDK (Windows 10/11 SDK) or pass -MakeAppxPath.' }

@@ -17,7 +17,7 @@ If Partner Center ever shows different values, edit the JSON before building. Th
 
 ## 2. Build the package
 
-Needs the Windows 10/11 SDK (`makeappx.exe`, `makepri.exe`, `appcert.exe`; the Windows App Certification Kit is part of it).
+Needs the Windows 10/11 SDK (`makeappx.exe`, `makepri.exe`, `appcert.exe`; the Windows App Certification Kit is part of it). The script finds the SDK through the registry (`KitsRoot10`).
 
 ```powershell
 .\build_installer.ps1 -SkipInstaller -Msix          # add -MakeAppxPath / -MakePriPath if the SDK is not found

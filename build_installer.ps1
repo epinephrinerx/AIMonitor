@@ -129,11 +129,9 @@ if (-not $SkipInstaller) {
 # ── 5. Microsoft Store package (R-030) ────────────────────────────────────────
 if ($Msix) {
     Step "MSIX - Microsoft Store package"
+    # Stage, output and identity use the script's repository defaults (artifacts\msix\stage, installer_out).
     $msixArgs = @{
         PublishDir   = $PubOut
-        StageDir     = Join-Path $Root 'artifacts\msix\stage'
-        OutputDir    = Join-Path $Root 'installer_out'
-        IdentityPath = Join-Path $Root 'installer\msix\store-identity.json'
         Version      = $Version
     }
     if ($MakeAppxPath) { $msixArgs.MakeAppxPath = $MakeAppxPath }
