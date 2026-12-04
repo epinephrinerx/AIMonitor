@@ -44,6 +44,9 @@ public sealed class SettingsViewModel : ViewModelBase
     private bool _espDisplayEnabled;
     private DisplayPortOption _selectedDisplayPort;
 
+    /// <summary>The session this dialog edits; the ESP32 view/style window (R-029) saves into the same one.</summary>
+    public SettingsSession Session => _session;
+
     public bool IsSaving
     {
         get => _isSaving;

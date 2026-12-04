@@ -451,3 +451,13 @@ retries after 15 s without surfacing errors. `SerialPortDisplayPort` (Infrastruc
 with DTR/RTS off so the board is not reset. Settings: `EspDisplayEnabled` (default off; nothing is
 opened or probed while off) and `EspDisplayPort` (`auto` or `COM1`–`COM256`). The firmware and the
 protocol document live outside this repository (`D:\Dev\ESP32\AIMonitor`, `docs/PROTOCOL.md`).
+
+R-029 adds two optional top-level frame fields, `"style"` (`gauge` | `bar`) then `"view"` (`quota` | `service`),
+written after `tz` in every frame including heartbeats. They come from `AppSettings.EspDisplayStyle` /
+`EspDisplayView`, both `""` = not chosen yet; a value that is not an exact match (wrong case, padded, `null`, unknown)
+is **omitted, never sent as `null`**, so the board keeps what it remembers (one normaliser in `AppSettings`, used by
+`Normalize()` and `DisplayFrame`). `DisplayReadingsSink` holds the pair; `App` calls `ApplyChoice` on every settings
+change and the sink republishes the last readings only when the pair really changed, so the board updates on the
+feed's next step. The window `EspDisplayWindow` (Settings > ESP32 display..., or "View and style..." in the Settings
+ESP32 group) saves only these two fields through `SettingsSession`. The board may answer extra lines (`style N`,
+`rotation N`, `hello ...`); the probe already skips unknown lines and frames are written without reading replies.

@@ -51,6 +51,7 @@ public partial class App : System.Windows.Application
     private CachedAgentUsageSource? _agentUsageSource;
     private SerialPortDisplayPort? _displayPort;
     private DisplayFeed? _displayFeed;
+    private DisplayReadingsSink? _displaySink;
 
     public ProviderConnectionStore? ConnectionStore => _connectionStore;
 
@@ -191,7 +192,11 @@ public partial class App : System.Windows.Application
         _displayFeed = new DisplayFeed(_displayPort, SystemClock.Instance);
         _displayFeed.Configure(_settingsSession.Current.EspDisplayEnabled, _settingsSession.Current.EspDisplayPort);
         _displayFeed.Start();
-        _mainViewModel.AttachDisplay(new DisplayReadingsSink(_displayFeed));
+        _displaySink = new DisplayReadingsSink(
+            _displayFeed,
+            view: _settingsSession.Current.EspDisplayView,
+            style: _settingsSession.Current.EspDisplayStyle);
+        _mainViewModel.AttachDisplay(_displaySink);
 
         // 6. Periodic Refresh Timer
         _refreshTimer = new DispatcherTimer();
@@ -305,6 +310,8 @@ public partial class App : System.Windows.Application
         _displayFeed?.Configure(settings.EspDisplayEnabled, settings.EspDisplayPort);
         Dispatcher.InvokeAsync(() =>
         {
+            // R-029: the sink compares with what it already sends and republishes only on a real change.
+            _displaySink?.ApplyChoice(settings.EspDisplayView, settings.EspDisplayStyle);
             _liveSettingsApplier?.Apply(settings);
         });
     }
@@ -364,6 +371,20 @@ public partial class App : System.Windows.Application
 
             _widgetWindow?.Show();
             _widgetWindow?.Activate();
+        });
+    }
+
+    /// <summary>R-029: the board's view and style, modal over <paramref name="owner"/> (the main window when null and visible).</summary>
+    public void OpenEspDisplayWindow(Window? owner = null)
+    {
+        Dispatcher.Invoke(() =>
+        {
+            if (_settingsSession is null) return;
+
+            new EspDisplayWindow(new EspDisplayViewModel(_settingsSession))
+            {
+                Owner = owner ?? (_mainWindow?.IsVisible == true ? _mainWindow : null)
+            }.ShowDialog();
         });
     }
 
