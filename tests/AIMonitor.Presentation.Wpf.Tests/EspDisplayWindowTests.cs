@@ -151,18 +151,23 @@ public sealed class EspDisplayWindowTests
         var initial = Initial();
         var (session, store) = CreateSession(initial);
         var vm = new EspDisplayViewModel(session);
+
+        // Another setting changes after the view model was created; Apply must keep it (no stale snapshot).
+        await session.UpdateAsync(s => s with { WidgetOpacity = 0.4 });
         vm.View = "service";
         vm.Style = "bar";
 
         await vm.ApplyAsync();
 
-        var saved = Assert.Single(store.SavedSettings);
+        // Two saves: the session update above, then Apply. Apply's save must carry the later WidgetOpacity change.
+        Assert.Equal(2, store.SavedSettings.Count);
+        var saved = store.SavedSettings[^1];
         Assert.Equal("service", saved.EspDisplayView);
         Assert.Equal("bar", saved.EspDisplayStyle);
         Assert.Equal(initial.EspDisplayEnabled, saved.EspDisplayEnabled);
         Assert.Equal(initial.EspDisplayPort, saved.EspDisplayPort);
         Assert.Equal(initial.Theme, saved.Theme);
-        Assert.Equal(initial.WidgetOpacity, saved.WidgetOpacity);
+        Assert.Equal(0.4, saved.WidgetOpacity);
     }
 
     [Fact]
@@ -236,7 +241,7 @@ public sealed class EspDisplayWindowTests
 
         Assert.Equal("Could not save: disk full", vm.SaveError);
         Assert.False(vm.IsSaving);
-        Assert.NotEqual(true, closed);
+        Assert.Null(closed);
     }
 
     [Fact]
@@ -319,6 +324,31 @@ public sealed class EspDisplayWindowTests
 
             vm.View = "";
             Assert.True(Assert.IsType<RadioButton>(window.FindName("ViewKeepRadio")).IsChecked == true);
+        });
+    }
+
+    [Fact]
+    public void Radios_KeepServiceStyleKeepAndBar_WriteBackToTheViewModel()
+    {
+        // F2/P5: the other four radio buttons write their values back too.
+        WpfTestHost.Run(() =>
+        {
+            var (session, _) = CreateSession(new AppSettings { EspDisplayView = "quota", EspDisplayStyle = "gauge" });
+            var vm = new EspDisplayViewModel(session);
+            var window = new EspDisplayWindow(vm);
+            using var offscreen = WpfTestHost.ShowOffscreen(window);
+
+            Assert.IsType<RadioButton>(window.FindName("ViewKeepRadio")).IsChecked = true;
+            Assert.Equal("", vm.View);
+
+            Assert.IsType<RadioButton>(window.FindName("ViewServiceRadio")).IsChecked = true;
+            Assert.Equal("service", vm.View);
+
+            Assert.IsType<RadioButton>(window.FindName("StyleKeepRadio")).IsChecked = true;
+            Assert.Equal("", vm.Style);
+
+            Assert.IsType<RadioButton>(window.FindName("StyleBarRadio")).IsChecked = true;
+            Assert.Equal("bar", vm.Style);
         });
     }
 
@@ -511,6 +541,160 @@ public sealed class EspDisplayWindowTests
             var note = Assert.IsAssignableFrom<UIElement>(espWindow.FindName("EspDisplayOffNote"));
             Assert.Equal(Visibility.Collapsed, note.Visibility);
         });
+    }
+
+    [Fact]
+    public async Task FailedSave_ShowsTheErrorTextInTheWindow_AndStaysOpen()
+    {
+        // F3/item 6: the realized window shows SaveErrorText with "Could not save: <message>" and stays open.
+        await WpfTestHost.RunAsync(async () =>
+        {
+            var (session, store) = CreateSession(Initial(), autoRelease: false);
+            store.FailOnSave = new IOException("disk full");
+            var vm = new EspDisplayViewModel(session);
+            var window = new EspDisplayWindow(vm);
+            using var offscreen = WpfTestHost.ShowOffscreen(window);
+
+            var save = vm.OkAsync();
+            await store.SaveStarted.Task;
+            store.ReleaseSource.TrySetResult();
+            await save;
+
+            var text = Assert.IsType<TextBlock>(window.FindName("SaveErrorText"));
+            Assert.Equal(Visibility.Visible, text.Visibility);
+            Assert.Equal("Could not save: disk full", text.Text);
+            Assert.True(window.IsVisible);
+        });
+    }
+
+    [Fact]
+    public async Task ApplyButton_SavesAndTheWindowStaysOpen()
+    {
+        // F3/item 4: the realized Apply button saves the choices and keeps the window open.
+        await WpfTestHost.RunAsync(async () =>
+        {
+            var (session, store) = CreateSession(Initial());
+            var vm = new EspDisplayViewModel(session);
+            var window = new EspDisplayWindow(vm);
+            using var offscreen = WpfTestHost.ShowOffscreen(window);
+            vm.Style = "bar";
+
+            Click(Assert.IsType<Button>(window.FindName("ApplyButton")));
+            await WaitUntilAsync(() => store.SavedSettings.Count == 1);
+
+            Assert.Equal("bar", Assert.Single(store.SavedSettings).EspDisplayStyle);
+            Assert.True(window.IsVisible);
+        });
+    }
+
+    [Fact]
+    public async Task OkButton_SavesAndClosesTheWindow()
+    {
+        // F3/item 4: the realized OK button saves the choices and closes the window.
+        await WpfTestHost.RunAsync(async () =>
+        {
+            var (session, store) = CreateSession(Initial());
+            var vm = new EspDisplayViewModel(session);
+            var window = new EspDisplayWindow(vm);
+            using var offscreen = WpfTestHost.ShowOffscreen(window);
+            vm.View = "quota";
+
+            Click(Assert.IsType<Button>(window.FindName("OkButton")));
+            await WaitUntilAsync(() => !window.IsVisible);
+
+            Assert.Equal("quota", Assert.Single(store.SavedSettings).EspDisplayView);
+            Assert.False(window.IsVisible);
+        });
+    }
+
+    [Fact]
+    public async Task CancelButton_ClosesTheWindow_AndSavesNothing()
+    {
+        // F3/item 4: the realized Cancel button closes the window without saving.
+        await WpfTestHost.RunAsync(async () =>
+        {
+            var (session, store) = CreateSession(Initial());
+            var vm = new EspDisplayViewModel(session);
+            var window = new EspDisplayWindow(vm);
+            using var offscreen = WpfTestHost.ShowOffscreen(window);
+            vm.View = "service";
+
+            Click(Assert.IsType<Button>(window.FindName("CancelButton")));
+            await WaitUntilAsync(() => !window.IsVisible);
+
+            Assert.Empty(store.SavedSettings);
+            Assert.False(window.IsVisible);
+        });
+    }
+
+    [Fact]
+    public async Task Close_WhileSaving_IsRefused_AndTheWindowStaysOpen()
+    {
+        // F3/item 5: while a save is in flight, closing the window is cancelled; it closes once the save ends.
+        await WpfTestHost.RunAsync(async () =>
+        {
+            var (session, store) = CreateSession(Initial(), autoRelease: false);
+            var vm = new EspDisplayViewModel(session);
+            var window = new EspDisplayWindow(vm);
+            using var offscreen = WpfTestHost.ShowOffscreen(window);
+
+            var save = vm.ApplyAsync();
+            await store.SaveStarted.Task;
+
+            window.Close();
+            Assert.True(window.IsVisible);
+
+            store.ReleaseSource.TrySetResult();
+            await save;
+            Assert.False(vm.IsSaving);
+        });
+    }
+
+    [Fact]
+    public void SettingsDialogButton_IsLabelled_AndOpensAModalWindow()
+    {
+        // P6/F3/item 8: the button reads "View and style…"; the window opens modally (the click has not returned yet).
+        WpfTestHost.Run(() =>
+        {
+            var (session, _) = CreateSession(Initial());
+            var viewModel = new SettingsViewModel(session, new NoStartupRegistrar(), serialPortNames: ["COM5"]);
+            var dialog = new SettingsDialog(viewModel);
+            using var offscreen = WpfTestHost.ShowOffscreen(dialog);
+
+            var button = Assert.IsType<Button>(dialog.FindName("EspDisplayViewStyleButton"));
+            Assert.Equal("View and style\u2026", button.Content as string);
+
+            var opened = new List<EspDisplayWindow>();
+            var clickReturned = false;
+            bool? openedWhileClickPending = null;
+            Dispatcher.CurrentDispatcher.BeginInvoke(new Action(() =>
+            {
+                // Only the window owned by this dialog: other test windows may still be open in the application.
+                foreach (var espWindow in System.Windows.Application.Current.Windows.OfType<EspDisplayWindow>().Where(w => w.Owner == dialog).ToList())
+                {
+                    opened.Add(espWindow);
+                    openedWhileClickPending = !clickReturned;
+                    espWindow.Close();
+                }
+            }), DispatcherPriority.Background);
+
+            Click(button);
+            clickReturned = true;
+            dialog.Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
+
+            Assert.Single(opened);
+            Assert.True(openedWhileClickPending);
+        });
+    }
+
+    /// <summary>Lets the dispatcher run (async continuations included) until the condition holds or 5 s pass.</summary>
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (!condition() && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(10);
+        }
     }
 
     [Fact]

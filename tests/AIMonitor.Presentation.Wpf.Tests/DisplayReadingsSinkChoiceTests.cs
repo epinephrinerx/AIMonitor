@@ -85,10 +85,39 @@ public sealed class DisplayReadingsSinkChoiceTests
         using var _feed = feed;
         var sink = new DisplayReadingsSink(feed, _ => Bangkok);
 
-        sink.ApplyChoice("service", "bar");
+        var changed = sink.ApplyChoice("service", "bar");
         feed.Step();
 
+        // F14: the change is stored and reported (true), but nothing is published before readings arrive.
+        Assert.True(changed);
         Assert.Empty(device.Frames);
+
+        // F14: a later UpdateReadings uses the stored pair.
+        sink.UpdateReadings([Claude("Session")]);
+        feed.Step();
+        var root = Parse(device.Frames.Single());
+        Assert.Equal("service", root.GetProperty("view").GetString());
+        Assert.Equal("bar", root.GetProperty("style").GetString());
+    }
+
+    [Fact]
+    public void ApplyChoice_NormalisesOverAStoredPair_AndOmitsBothFieldsWhenUnknown()
+    {
+        // F7/F8: stored ("service","bar"); ("Service","bar ") normalises to ("","") which differs, so it returns true
+        // and the next frame omits both fields.
+        var (_, device, feed) = CreateFeed();
+        using var _feed = feed;
+        var sink = new DisplayReadingsSink(feed, _ => Bangkok, "service", "bar");
+        sink.UpdateReadings([Claude("Session")]);
+        feed.Step();
+
+        var changed = sink.ApplyChoice("Service", "bar ");
+        feed.Step();
+
+        Assert.True(changed);
+        var root = Parse(device.Frames.Last());
+        Assert.False(root.TryGetProperty("view", out _));
+        Assert.False(root.TryGetProperty("style", out _));
     }
 
     [Fact]
