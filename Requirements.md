@@ -56,147 +56,7 @@
 - 2026-09-30 — เฟส 5A เพิ่ม Application orchestration (`RefreshProvidersUseCase`, `LatestRefreshCoordinator`) สำหรับ provider isolation, sanitized unexpected failures, cancellation/shutdown และ latest-request coalescing; independent review พบและแก้ synchronous-completion race กับ cancellation-registration retention แล้ว Application tests ผ่าน 15/15 — PAR-003/PAR-004 เป็น Verified
 - 2026-09-30 — เฟส 5B เพิ่ม versioned `AppSettings`, atomic `JsonSettingsStore`, Windows DPAPI `CurrentUser` secret store และ one-time automatic read-only migration จาก legacy Registry (รวม nested keys, provider preferences, widget intent และ geometry สูงสุด 8 layouts); ใช้ synthetic/disposable tests เท่านั้นและไม่เขียน Registry จริง — PAR-026/PAR-029 เดินหน้าเป็น In progress จนกว่าจะ wire เข้ากับ WPF composition/settings UI
 - 2026-10-01 — เฟส 5C เพิ่ม Windows System Integrations: `IStartupRegistrar`/`WindowsStartupRegistrar` (จัดการ `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` โดยยึด Windows Startup Apps เป็น source of truth ตาม PAR-024), `ISingleInstanceCoordinator`/`NamedMutexSingleInstance` (Single instance ต่อ Windows user session ด้วย Named Mutex พร้อม CurrentUserOnly Named Pipe server/client สำหรับ activate instance เดิม, รองรับ AbandonedMutexException อย่างปลอดภัยตาม PAR-023) และ `WindowPlacement`/`DisplayArea`/`WindowGeometryManager` (จดจำตำแหน่งหน้าต่างแยกตาม display topology/DPI ในรูปแบบ `d<10 hex digits>`, เก็บ 8 layouts ล่าสุด และ fit กลับเข้า visible screen ตาม PAR-021); เพิ่ม tests 29 ข้อ รวม Full test suite 891 tests ผ่าน 100% และ format verification ผ่าน — PAR-021, PAR-023, PAR-024 เป็น Verified
-- 2026-10-01 — เฟส 6 เพิ่ม Presentation Layer (WPF): `MainWindow` (Dashboard mode, tabs, min 300x220, minimize to tray), `WidgetWindow` (Frameless compact widget, drag/move, always-on-top, opacity, chevrons), `SettingsDialog` (Live theme preview, cancel revert, save commit), `TrayIconHost` (Dynamic GDI+ arc bitmap rendering with severity colors, 2s rotation, context menu), `GaugeControl` & `DailyChartControl` (Custom vector DrawingContext controls), `ThemeManager` (Windows AppsUseLightTheme registry detection, dynamic resource brushes), `App.xaml.cs` (Composition root, lifecycle, clean exit cleanup); เพิ่ม automated tests 24 ข้อ รวม Full test suite 915 tests ผ่าน 100% (0 fail), build 0 errors / 0 warnings, และ `dotnet format` สะอาด — PAR-014, PAR-018, PAR-019, PAR-020, PAR-022, PA## R-029 · หน้าจอเลือกมุมมองและรูปแบบสำหรับจอ ESP32
-
-| | |
-|---|---|
-| สถานะ | 🔨 กำลังทำ (พบข้อความทับที่ขนาด Small — แก้พร้อมเฟส 2) |
-| วันที่ | 2026-12-04 |
-| แตะส่วนไหน | หน้าต่างใหม่ "ESP32 display" (เปิดจากเมนู Settings) · `AppSettings` (ค่าใหม่สองค่า) · ตัวส่ง serial (`DisplayFrame`/`DisplayFeed`) เพิ่มฟิลด์มุมมองและรูปแบบ · `docs/PROTOCOL.md` และ firmware ใน `D:\Dev\ESP32\AIMonitor` (นอก repo นี้: `ui.cpp` เพิ่มมุมมองทีละ service และรูปแบบแถบ) |
-| เกี่ยวกับ | [[R-022]] (protocol v1) · [[ผลทดสอบ: ดู R-026 (เฟสเดียวกัน) · รอบรีวิวพบและแก้แล้ว: preview ไม่ถึงหน้าหลัก (D16), สีแถบค้างหลังสลับธีม (D17) · แถวแบบย่อใน widget ไม่มีคำระดับและนับถอยหลังเมื่อพื้นที่ไม่พอ (D5) · ข้อ 3 ส่วนหน้าหลักแบบชนิดโควตารอเฟส 2 (R-027) · ข้อ 1–2 ต้องให้คุณดูในแอปจริง
-R-027]] (มุมมอง) · [[R-028]] (รูปแบบ gauge/แถบ) · [[R-023]] (พักไว้) |
-
-**คุณระบุ:**
-> 029 - ให้มีหน้าจอสำหรับเลือกมุมมองต่างๆ และ theme สำหรับส่งไป esp32 ครับ
-
-**ผมเข้าใจว่า:**
-1. เพิ่มหน้าต่าง "ESP32 display" (Settings › ESP32 display…) มีสองตัวเลือก มีผลกับจอทันทีที่กด Apply/OK:
-   - มุมมอง: ทีละชนิดโควตา (แบบที่บอร์ดแสดงตอนนี้ ค่าตั้งต้น) หรือทีละ service (หนึ่งหน้าต่อ service แสดงทุกหน้าต่างโควตาของ service นั้น)
-   - รูปแบบ: gauge (แบบเดิม ค่าตั้งต้น) หรือแถบ (ความหมายเดียวกับ [[R-028]])
-   ค่าที่เลือกแยกจากของหน้าหลักและ widget เพราะจอ 320×240 มีพื้นที่ต่างกัน
-2. แอปส่งค่าที่เลือกไปกับ snapshot ทุกครั้ง เป็นฟิลด์เพิ่มใน protocol v1 (บอร์ดเดิมที่ไม่รู้จักฟิลด์นี้ยังทำงานเหมือนเดิม)
-   บันทึกฟิลด์ใหม่ใน `docs/PROTOCOL.md`
-3. แก้ firmware ให้วาดมุมมองทีละ service และรูปแบบแถบได้ ตามขนาดจอ 320×240 ทั้งแนวตั้งและแนวนอน
-   build ด้วย PlatformIO แล้วให้คุณ flash และตรวจกับบอร์ดจริง
-4. ปุ่มบนจอสัมผัสของบอร์ด (หมุนจอ, สลับธีมสว่าง/มืด, เปลี่ยนหน้า) ยังใช้ได้เหมือนเดิม
-
-**ไม่รวม:**
-- ไม่ส่ง credential หรือข้อมูลอื่นเพิ่ม (ตาม [[R-022]]) และไม่ทำ Wi-Fi ([[R-023]] ยังพักไว้)
-- ไม่ย้ายการตั้งค่าการเชื่อมต่อ (เปิด/ปิด, พอร์ต) ออกจาก Settings เดิม
-- ไม่ทำภาพจำลองหน้าจอบอร์ดในหน้าต่างนี้ และไม่ตั้งธีมสว่าง/มืดของบอร์ดจาก PC (ยังใช้ปุ่มบนบอร์ด)
-- ไม่ flash บอร์ดแทนคุณ
-
-**ตรวจรับเมื่อ:**
-- [ ] หน้าต่าง ESP32 display เลือกมุมมองและรูปแบบได้ ค่ายังอยู่หลังปิดเปิดแอป
-- [ ] กดเลือกแล้วจอบอร์ดเปลี่ยนภายใน 2 วินาทีโดยไม่ต้องรอ refresh
-- [ ] ทั้ง 4 แบบ (ชนิดโควตา/service × gauge/แถบ) บนบอร์ดจริง ทั้งแนวตั้งและแนวนอน ไม่มีข้อความทับหรือล้นจอ ค่าตรงกับแอป
-- [ ] บอร์ดที่ยังเป็น firmware เดิมยังแสดงผลได้เหมือนเดิมเมื่อได้รับ snapshot ที่มีฟิลด์ใหม่
-- [ ] - [x], tests และ format ผ่าน; firmware build ผ่าน; มีเทสต์ของ JSON ที่ส่ง
-
-## R-028 · เลือกรูปแบบการแสดงผลเป็น gauge หรือแถบ ทั้งหน้าหลักและ widget
-
-| | |
-|---|---|
-| สถานะ | 🔨 กำลังทำ (พบข้อความทับที่ขนาด Small — แก้พร้อมเฟส 2) |
-| วันที่ | 2026-12-04 |
-| แตะส่วนไหน | `AppSettings` + `SettingsDialog` ส่วน Appearance (ค่าใหม่หนึ่งค่า) · `MainWindow.xaml` ส่วน gauge · control ใหม่สำหรับแถบ · `WidgetWindow` / `WidgetLayout` · `LiveSettingsApplier` · ScreenEvidence และเทสต์ |
-| เกี่ยวกับ | [[ผลทดสอบ (2026-12-04, Release, หลัง merge `d247702`): build 0/0 · เทสต์ 344 + 286 + 1,659 + 1,106 = 3,395 ผ่าน (เพิ่มจากก่อนเฟส 104 ข้อ) · format สะอาด · verify_packages และ verification (10) ผ่าน · ScreenEvidence 88 ภาพ: Large/Medium/Small และ Bar ทั้งสองธีมไม่มีข้อความทับ ภาพเดิม 58 จาก 60 ตรงกับก่อนแก้ทุกพิกเซล (ต่างเฉพาะ `settings-*` ที่มีกลุ่ม Appearance ใหม่) · ข้อ 1–2 ต้องให้คุณดูในแอปจริง
-หมายเหตุ (คำตัดสิน D1): ขนาดเล็กลง**ไม่**ทำให้ได้ gauge ต่อแถวมากขึ้น เพราะแต่ละกลุ่มแสดงครบในแถวเดียวอยู่แล้ว สิ่งที่ได้คือความสูงที่ลดลง (Large 190 → Medium 150 → Small 110 px) — ข้อความ "ใส่ gauge ต่อแถวได้มากขึ้น" ข้างบนจึงไม่ถูก
-
-**Workflow:** ตาม Agent Roster — Coding Owner (Opus 5.5) spec · Inspector A/B (Codex GPT-6-Sol) · Writing Owner 4 (Claude Sonnet 5.5) · Test Author (opencode qwen3.8-flash) · Reviewer1 (Claude Fable 5.2 — Agent tool ไม่มี 5.1) · Reviewer2 (Codex GPT-6.1-Sol) · Integrator (Claude Sonnet 5.5)
-- 2026-12-04 — ไม่ผ่าน: ภาพ `dashboard-quota-weekly-small` ของเฟส 2 แสดงว่าที่ขนาด Small ชื่อหน้าต่างยาว (เช่น "Gemini Models · Weekly") ทับเส้นวงโค้ง ภาพเฟส 1 ใช้แต่แท็บ Claude ที่ชื่อสั้นจึงไม่เห็น — ติ๊กข้อ 3 ออก แก้ให้ชื่อไม่กว้างเกินช่องในวงโค้ง (ตัดบรรทัด/ใส่ …) ในรอบแก้ของเฟส 2
-
-R-025]] (gauge ของ widget) · [[R-026]] (ขนาด) · [[R-027]] (มุมมอง) · [[R-029]] (ใช้ความหมายเดียวกันกับจอ ESP32) |
-
-**คุณระบุ:**
-> 028 - ปรับ theme ได้ โดยเลือกเป็น guage หรือเป็น bar ทั้งหน้าหลักและ widget
-
-**ผมเข้าใจว่า:**
-เพิ่มค่า "รูปแบบ" ใน Settings › Appearance เลือกได้ Gauge (แบบเดิม ค่าตั้งต้น) หรือ Bar หนึ่งค่ามีผลทั้งหน้าหลักและ widget ทันทีโดยไม่ต้องเปิดแอปใหม่
-- แบบ Bar: หนึ่งแถวต่อหนึ่งหน้าต่างโควตา มีชื่อ (และโลโก้ในมุมมองชนิดโควตา), แถบเปอร์เซ็นต์สีตามระดับเดิม, ตัวเลข %, คำระดับ/Locked/Stale
-  และเวลารีเซ็ต (หน้าหลักใช้ข้อความรีเซ็ตเดิม widget ใช้นับถอยหลังแบบ [[R-025]])
-- ไม่มีเปอร์เซ็นต์แสดง `--` แถบว่าง ไม่เดาค่า
-- แบบ Bar ใช้พื้นที่สูงน้อยกว่า widget จึงแสดงได้หลายแถวกว่าในขนาดเดียวกัน ถ้าไม่พอให้แบ่งหน้าแบบเดิม ไม่ให้ตัวหนังสือทับกัน
-- ธีมสว่าง/มืดเดิมยังแยกเป็นอีกค่าหนึ่ง ใช้ได้กับทั้งสองรูปแบบ
-
-**ไม่รวม:**
-- ไม่เปลี่ยนกราฟ ตาราง และ stat tile ในหน้าหลัก และไม่เปลี่ยน tray
-- ไม่ทำรูปแบบอื่นนอกจาก gauge และ bar
-- จอ ESP32 อยู่ใน [[R-029]]
-
-**ตรวจรับเมื่อ:**
-- [ ] Settings › Appearance เลือก Gauge/Bar แล้วหน้าหลักและ widget เปลี่ยนทันที ค่ายังอยู่หลังปิดเปิดแอป
-- [ ] แบบ Bar แสดงค่า สีระดับ คำระดับ และเวลารีเซ็ตตรงกับแบบ Gauge ของหน้าต่างเดียวกัน
-- [ ] ใช้ได้กับทั้งมุมมองทีละ service และทีละชนิดโควตา ([[R-025]], [[R-027]])
-- [x] widget ทุกขนาด (150×96 ถึง 300×300) ทั้งสองธีม ไม่มีข้อความทับหรือล้นกรอบ (ตรวจด้วยภาพ ScreenEvidence)
-- [ ] - [x], tests และ format ผ่าน
-
-## R-027 · มุมมองตามผู้ให้บริการหรือตามประเภทโควตาในหน้าหลัก
-
-| | |
-|---|---|
-| สถานะ | 🧪 รอตรวจรับ (เฟส 2 ตาม Agent Roster · spec `Docs/SPEC_R027.md` · merge `5335678` + `bec4475` + `9c6a2a6`) |
-| วันที่ | 2026-12-04 |
-| แตะส่วนไหน | `MainWindow.xaml` แถบแท็บและส่วน gauge · `MainWindowViewModel` · `AppSettings` + `SettingsDialog` (ค่าใหม่หนึ่งค่า) · ใช้ตัวเลือกหน้าต่างของ `WidgetGauges` จาก [[R-025]] · เทสต์และ ScreenEvidence |
-| เกี่ยวกับ | [[R-025]] (widget มีตัวเลือกนี้แล้ว) · [[R-028]] · [[R-029]] |
-
-**คุณระบุ:**
-> 027 - ให้มีตัวเลือกมุมมอง โดยเป็นมุมมองตามผู้ให้บริการ (แบบเดิม) หรือมุมมองตามประเภทของ Quota เช่นหน้าจอ session ให้มีรวมกันของ 5-hour session ของ claude, codex, antigravity
-
-**ผมเข้าใจว่า:**
-widget ทำได้แล้วใน [[R-025]] ข้อนี้จึงเป็นของหน้าหลัก: เพิ่มค่า "มุมมอง" ใน Settings เลือกได้ ตามผู้ให้บริการ (แบบเดิม ค่าตั้งต้น) หรือตามประเภทโควตา
-- ตามประเภทโควตา: แท็บด้านบนเป็น Session / Weekly / Other (มีเฉพาะที่มีข้อมูล) แทนแท็บ Claude / Codex / Antigravity
-  แต่ละแท็บรวม gauge ของทุก service ที่ตั้งค่าแล้ว จัดกลุ่มตาม service พร้อมโลโก้ แสดง**ทุก**หน้าต่างของประเภทนั้น
-  (เช่น Weekly ของ Claude มีทั้ง Weekly และ Weekly Fable, Session ของ Antigravity มีทุก model group) เพราะหน้าหลักมีพื้นที่พอ
-- service ที่ไม่มีข้อมูลแสดง `--` พร้อมเหตุผลแบบ [[R-025]]
-- ส่วนอื่นของหน้าหลัก (กราฟ, ตาราง, stat tile, รายละเอียดเพิ่มเติม) เป็นข้อมูลราย service จึงไม่แสดงในมุมมองนี้
-  ผู้ใช้สลับกลับมุมมองตามผู้ให้บริการเพื่อดูได้
-- ค่านี้แยกจากค่าการจัดหน้าของ widget ใน [[R-025]]
-
-**ไม่รวม:**
-- ไม่เปลี่ยนวิธีดึงข้อมูล การ refresh และ tray
-- ไม่รวมกราฟหรือตัวเลข usage ข้าม service
-- จอ ESP32 อยู่ใน [[R-029]]
-
-**ตรวจรับเมื่อ:**
-- [ ] Settings มีตัวเลือกมุมมอง สลับแล้วหน้าหลักเปลี่ยนทันที ค่ายังอยู่หลังปิดเปิดแอป
-- [x] แท็บ Session มี 5-hour session ของ Claude, Codex และ Antigravity รวมกัน; แท็บ Weekly มีทุกหน้าต่างรายสัปดาห์ ค่าตรงกับมุมมองตามผู้ให้บริการ
-- [x] service ที่ไม่มีข้อมูลแสดง `--` กับเหตุผล
-- [x] หน้าต่างหลักที่ขนาดเล็กสุดและขนาดปกติ ทั้งสองธีม ไม่มีข้อความทับ (ตรวจด้วยภาพ ScreenEvidence)
-- [x] build, tests และ format ผ่าน
-- 2026-12-04 — ทดสอบแล้ว: Release build 0 warning · tests Domain 344, Application 311 (+25), Infrastructure 1,659, WPF 1,174 (+68) ผ่านทั้งหมด · MainViewTests/QuotaViewRenderTests 5 รอบติด 42/42 · `dotnet format --verify-no-changes` ผ่าน · `pwsh scripts/verify_packages.ps1` ผ่าน · verification 10 OK · ScreenEvidence 102 ภาพ
-- เกณฑ์ข้อ 2–3 ติ๊กจากเทสต์อัตโนมัติ (`QuotaPagesTests`, `MainViewTests`: ค่าบนหน้า quota เท่ากับมุมมองตามผู้ให้บริการ, service ที่ error แสดง `--` + เหตุผล) และภาพ `dashboard-quota-session/weekly/error/empty`; ข้อ 1 (สลับแล้วเปลี่ยนทันที ค่าอยู่หลังปิดเปิดแอป) รอคุณตรวจในแอป
-- ข้อ 4: ภาพ quota ที่ขนาดปกติและ 300 px ทั้งสองธีมไม่มีข้อความทับในส่วน gauge (หัวกลุ่มยาวตัดด้วย "…") — แถบหัวหน้าต่าง (ชื่อแอปชนปุ่ม Widget) ที่ 300 px เป็นของเดิมก่อน R-027 ไม่อยู่ในข้อนี้
-- Workflow: spec → Inspector A (opencode kimi-k3.1-pro แทน Codex ที่หมดโควตา) → WO4 Sonnet 5.5 ∥ Test Author qwen3.8-flash → Reviewer1 Fable 5.2 ∥ Reviewer2 opencode gemini-4-hydrogen (แทน Codex ตามคำสั่งผู้ใช้) → คำตัดสิน E1–E20 → Inspector B (เริ่มด้วย gemini เครดิตหมดกลางทาง ต่อด้วย kimi) mutant 25/25 ถูกจับหลังเพิ่มเทสต์ E20 → Integrator Sonnet 5.5 · Test Author ได้รันเทสต์กับโค้ดจริงในรอบ 3–4 (หลังเทสต์ชุดหลักเขียนจาก spec แล้ว)
-
-## R-026 · ย่อขนาด gauge ในหน้าหลักได้
-
-| | |
-|---|---|
-| สถานะ | ✅ ตกลงแล้ว (ผู้ใช้รับรอง 2026-12-04: "รับรอง") |
-| วันที่ | 2026-12-04 |
-| แตะส่วนไหน | `MainWindow.xaml` ส่วน gauge (ตอนนี้สูงคงที่ 190) · `GaugeControl` · `AppSettings` + `SettingsDialog` ส่วน Appearance (ค่าใหม่หนึ่งค่า) · ScreenEvidence และเทสต์ |
-| เกี่ยวกับ | [[R-027]] · [[R-028]] |
-
-**คุณระบุ:**
-> 026 - ให้มีการปรับย่อขนาดของ guage ได้ครับ เนื่องจากหน้าจอย่อได้จำกัด
-
-**ผมเข้าใจว่า:**
-gauge ในหน้าหลักสูงคงที่ 190 px ทำให้หน้าต่างที่เล็กลงต้องเลื่อนดู จึงเพิ่มค่า "ขนาด gauge" ใน Settings › Appearance
-เลือกได้ Large (190 แบบเดิม ค่าตั้งต้น) / Medium / Small มีผลทันที
-- ขนาดเล็กลงทำให้ใส่ gauge ต่อแถวได้มากขึ้นและการ์ดเตี้ยลง ตัวเลข ชื่อ คำระดับ และเวลารีเซ็ตย่อตามสัดส่วนแต่ยังอ่านได้
-- ถ้าเลือกรูปแบบ Bar ([[R-028]]) ค่านี้ใช้กับความสูงของแถบด้วย
-
-**ไม่รวม:**
-- widget ไม่เกี่ยว เพราะ gauge ของ widget ย่อตามขนาดหน้าต่างอยู่แล้ว
-- ไม่เปลี่ยนขนาดต่ำสุดของหน้าต่างหลัก (300×220) ขนาดตัวอักษรของส่วนอื่น และกราฟ
-
-**ตรวจรับเมื่อ:**
-- [ ] Settings › Appearance เลือก Large/Medium/Small แล้ว gauge ในหน้าหลักเปลี่ยนขนาดทันที ค่ายังอยู่หลังปิดเปิดแอป
-- [ ] ที่ Small หน้าต่างหลักแสดง gauge ของแต่ละแท็บได้ครบในความสูงที่น้อยกว่า Large ชัดเจน
-- [x] ทุกขนาด ทั้งสองธีม ไม่มีข้อความทับหรือล้นการ์ด (ตรวจด้วยภาพ ScreenEvidence)
-- [ ] build, tests และ format ผ่าน
-R-025, PAR-026, PAR-027, PAR-028 เป็น Verified
+- 2026-10-01 — เฟส 6 เพิ่ม Presentation Layer (WPF): `MainWindow` (Dashboard mode, tabs, min 300x220, minimize to tray), `WidgetWindow` (Frameless compact widget, drag/move, always-on-top, opacity, chevrons), `SettingsDialog` (Live theme preview, cancel revert, save commit), `TrayIconHost` (Dynamic GDI+ arc bitmap rendering with severity colors, 2s rotation, context menu), `GaugeControl` & `DailyChartControl` (Custom vector DrawingContext controls), `ThemeManager` (Windows AppsUseLightTheme registry detection, dynamic resource brushes), `App.xaml.cs` (Composition root, lifecycle, clean exit cleanup); เพิ่ม automated tests 24 ข้อ รวม Full test suite 915 tests ผ่าน 100% (0 fail), build 0 errors / 0 warnings, และ `dotnet format` สะอาด — PAR-014, PAR-018, PAR-019, PAR-020, PAR-022, PAR-025, PAR-026, PAR-027, PAR-028 เป็น Verified
 - 2026-10-01 — เฟส 7 เพิ่ม Reports, Export, Version Check, Documents: `UsageReportGenerator` (build from snapshots, ไม่ fetch ใหม่, รองรับ Markdown/CSV/HTML), `GitHubVersionChecker` (read-only /releases/latest + /tags fallback, semantic version), `UsageLogDialog`/`UsageLogViewModel` (preview+save CSV/MD/HTML, print via PrintDialog), `AboutDialog`/`AboutViewModel` (developer info, async GitHub check, GPL-3.0, README); wire ปุ่ม Usage Log และ About ใน MainWindow และ tray menu; เพิ่ม tests 24 ข้อ รวม Full test suite 939 tests ผ่าน 100% — PAR-030, PAR-031, PAR-033, PAR-034 เป็น Verified
 - 2026-10-01 — เฟส 8 Packaging & Release Build: เพิ่ม `Directory.Build.props` version metadata (VersionPrefix=2.0.0 เป็น single source of truth สำหรับ AssemblyVersion, FileVersion, InformationalVersion, Product, Company, Copyright), เพิ่ม `<AssemblyName>AIUsageMonitor</AssemblyName>` และ `<ApplicationIcon>` ใน WPF csproj, สร้าง Publish Profile `win-x64-self-contained.pubxml` (self-contained single-file ReadyToRun), สร้าง `installer/AIMonitor2.iss` (Inno Setup 6, AppId ใหม่ distinct จาก Python 1.x, per-user, upgrade-safe), สร้าง `build_installer.ps1` (restore→test→publish→iscc pipeline), สร้าง `THIRD-PARTY-NOTICES.md` และ copy `assets/icon.ico`; แก้ smoke test ให้ตรงกับ AssemblyName ใหม่; Full test suite 939/939 ผ่าน, build 0 errors/0 warnings, format clean — PAR-035 เป็น Verified
 - 2026-10-01 — Completion of In Progress items: เชื่อมต่อ DPAPI secret store (`_secretStore`) และ provider preferences (`_currentSettings`) เข้ากับ `OpenAiLiveQuotaClient` และ `GeminiLiveQuotaClient` ใน `App.xaml.cs` (Composition Root); build/test 939/939 ผ่าน 100% — PAR-001, PAR-002 และ PAR-029 เป็น Verified
@@ -494,6 +354,151 @@ permissions และ error propagation ของ OpenAI/Gemini เทียบ�
 **ความคืบหน้า:**
 - 2026-10-15 — ปรับปรุงคำแนะนำ login ใน `ProviderMeta.OpenAi.SetupHint` และ `OpenAiLiveQuotaClient.SetupHint`; ซิงก์ assertion ใน `ProviderMetaTests`; ผ่าน `dotnet build` (0 warnings/errors), `dotnet format` (สะอาด) และ `dotnet test` (1,403 passed ครบถ้วน); สรุปข้อมูลเพิ่มเติมที่พร้อมแสดงผลใน `Docs/HANDOFF_R008.md`
 - 2026-10-16 — ผู้ใช้ตรวจคำแนะนำ login ใน UI จริงแล้วผ่าน
+
+## R-029 · หน้าจอเลือกมุมมองและรูปแบบสำหรับจอ ESP32
+
+| | |
+|---|---|
+| สถานะ | ✅ ตกลงแล้ว (ผู้ใช้รับรอง 2026-12-04: "รับรอง") |
+| วันที่ | 2026-12-04 |
+| แตะส่วนไหน | หน้าต่างใหม่ "ESP32 display" (เปิดจากเมนู Settings) · `AppSettings` (ค่าใหม่สองค่า) · ตัวส่ง serial (`DisplayFrame`/`DisplayFeed`) เพิ่มฟิลด์มุมมองและรูปแบบ · `docs/PROTOCOL.md` และ firmware ใน `D:\Dev\ESP32\AIMonitor` (นอก repo นี้: `ui.cpp` เพิ่มมุมมองทีละ service และรูปแบบแถบ) |
+| เกี่ยวกับ | [[R-022]] (protocol v1) · [[R-027]] (มุมมอง) · [[R-028]] (รูปแบบ gauge/แถบ) · [[R-023]] (พักไว้) |
+
+**คุณระบุ:**
+> 029 - ให้มีหน้าจอสำหรับเลือกมุมมองต่างๆ และ theme สำหรับส่งไป esp32 ครับ
+
+**ผมเข้าใจว่า:**
+1. เพิ่มหน้าต่าง "ESP32 display" (Settings › ESP32 display…) มีสองตัวเลือก มีผลกับจอทันทีที่กด Apply/OK:
+   - มุมมอง: ทีละชนิดโควตา (แบบที่บอร์ดแสดงตอนนี้ ค่าตั้งต้น) หรือทีละ service (หนึ่งหน้าต่อ service แสดงทุกหน้าต่างโควตาของ service นั้น)
+   - รูปแบบ: gauge (แบบเดิม ค่าตั้งต้น) หรือแถบ (ความหมายเดียวกับ [[R-028]])
+   ค่าที่เลือกแยกจากของหน้าหลักและ widget เพราะจอ 320×240 มีพื้นที่ต่างกัน
+2. แอปส่งค่าที่เลือกไปกับ snapshot ทุกครั้ง เป็นฟิลด์เพิ่มใน protocol v1 (บอร์ดเดิมที่ไม่รู้จักฟิลด์นี้ยังทำงานเหมือนเดิม)
+   บันทึกฟิลด์ใหม่ใน `docs/PROTOCOL.md`
+3. แก้ firmware ให้วาดมุมมองทีละ service และรูปแบบแถบได้ ตามขนาดจอ 320×240 ทั้งแนวตั้งและแนวนอน
+   build ด้วย PlatformIO แล้วให้คุณ flash และตรวจกับบอร์ดจริง
+4. ปุ่มบนจอสัมผัสของบอร์ด (หมุนจอ, สลับธีมสว่าง/มืด, เปลี่ยนหน้า) ยังใช้ได้เหมือนเดิม
+
+**ไม่รวม:**
+- ไม่ส่ง credential หรือข้อมูลอื่นเพิ่ม (ตาม [[R-022]]) และไม่ทำ Wi-Fi ([[R-023]] ยังพักไว้)
+- ไม่ย้ายการตั้งค่าการเชื่อมต่อ (เปิด/ปิด, พอร์ต) ออกจาก Settings เดิม
+- ไม่ทำภาพจำลองหน้าจอบอร์ดในหน้าต่างนี้ และไม่ตั้งธีมสว่าง/มืดของบอร์ดจาก PC (ยังใช้ปุ่มบนบอร์ด)
+- ไม่ flash บอร์ดแทนคุณ
+
+**ตรวจรับเมื่อ:**
+- [ ] หน้าต่าง ESP32 display เลือกมุมมองและรูปแบบได้ ค่ายังอยู่หลังปิดเปิดแอป
+- [ ] กดเลือกแล้วจอบอร์ดเปลี่ยนภายใน 2 วินาทีโดยไม่ต้องรอ refresh
+- [ ] ทั้ง 4 แบบ (ชนิดโควตา/service × gauge/แถบ) บนบอร์ดจริง ทั้งแนวตั้งและแนวนอน ไม่มีข้อความทับหรือล้นจอ ค่าตรงกับแอป
+- [ ] บอร์ดที่ยังเป็น firmware เดิมยังแสดงผลได้เหมือนเดิมเมื่อได้รับ snapshot ที่มีฟิลด์ใหม่
+- [ ] build, tests และ format ผ่าน; firmware build ผ่าน; มีเทสต์ของ JSON ที่ส่ง
+
+## R-028 · เลือกรูปแบบการแสดงผลเป็น gauge หรือแถบ ทั้งหน้าหลักและ widget
+
+| | |
+|---|---|
+| สถานะ | 🧪 รอตรวจรับ (เฟส 1 ตาม Agent Roster · spec `Docs/SPEC_R026_R028.md` · merge `d247702`) |
+| วันที่ | 2026-12-04 |
+| แตะส่วนไหน | `AppSettings` + `SettingsDialog` ส่วน Appearance (ค่าใหม่หนึ่งค่า) · `MainWindow.xaml` ส่วน gauge · control ใหม่สำหรับแถบ · `WidgetWindow` / `WidgetLayout` · `LiveSettingsApplier` · ScreenEvidence และเทสต์ |
+| เกี่ยวกับ | [[R-025]] (gauge ของ widget) · [[R-026]] (ขนาด) · [[R-027]] (มุมมอง) · [[R-029]] (ใช้ความหมายเดียวกันกับจอ ESP32) |
+
+**คุณระบุ:**
+> 028 - ปรับ theme ได้ โดยเลือกเป็น guage หรือเป็น bar ทั้งหน้าหลักและ widget
+
+**ผมเข้าใจว่า:**
+เพิ่มค่า "รูปแบบ" ใน Settings › Appearance เลือกได้ Gauge (แบบเดิม ค่าตั้งต้น) หรือ Bar หนึ่งค่ามีผลทั้งหน้าหลักและ widget ทันทีโดยไม่ต้องเปิดแอปใหม่
+- แบบ Bar: หนึ่งแถวต่อหนึ่งหน้าต่างโควตา มีชื่อ (และโลโก้ในมุมมองชนิดโควตา), แถบเปอร์เซ็นต์สีตามระดับเดิม, ตัวเลข %, คำระดับ/Locked/Stale
+  และเวลารีเซ็ต (หน้าหลักใช้ข้อความรีเซ็ตเดิม widget ใช้นับถอยหลังแบบ [[R-025]])
+- ไม่มีเปอร์เซ็นต์แสดง `--` แถบว่าง ไม่เดาค่า
+- แบบ Bar ใช้พื้นที่สูงน้อยกว่า widget จึงแสดงได้หลายแถวกว่าในขนาดเดียวกัน ถ้าไม่พอให้แบ่งหน้าแบบเดิม ไม่ให้ตัวหนังสือทับกัน
+- ธีมสว่าง/มืดเดิมยังแยกเป็นอีกค่าหนึ่ง ใช้ได้กับทั้งสองรูปแบบ
+
+**ไม่รวม:**
+- ไม่เปลี่ยนกราฟ ตาราง และ stat tile ในหน้าหลัก และไม่เปลี่ยน tray
+- ไม่ทำรูปแบบอื่นนอกจาก gauge และ bar
+- จอ ESP32 อยู่ใน [[R-029]]
+
+**ตรวจรับเมื่อ:**
+- [ ] Settings › Appearance เลือก Gauge/Bar แล้วหน้าหลักและ widget เปลี่ยนทันที ค่ายังอยู่หลังปิดเปิดแอป
+- [ ] แบบ Bar แสดงค่า สีระดับ คำระดับ และเวลารีเซ็ตตรงกับแบบ Gauge ของหน้าต่างเดียวกัน
+- [x] ใช้ได้กับทั้งมุมมองทีละ service และทีละชนิดโควตา ([[R-025]], [[R-027]])
+- [x] widget ทุกขนาด (150×96 ถึง 300×300) ทั้งสองธีม ไม่มีข้อความทับหรือล้นกรอบ (ตรวจด้วยภาพ ScreenEvidence)
+- [x] build, tests และ format ผ่าน
+
+ผลทดสอบ: ดู R-026 (เฟสเดียวกัน) · รอบรีวิวพบและแก้แล้ว: preview ไม่ถึงหน้าหลัก (D16), สีแถบค้างหลังสลับธีม (D17) · แถวแบบย่อใน widget ไม่มีคำระดับและนับถอยหลังเมื่อพื้นที่ไม่พอ (D5) · ข้อ 1–2 ต้องให้คุณดูในแอปจริง
+- 2026-12-04 — ข้อ 3 ส่วนหน้าหลักแบบชนิดโควตาทำในเฟส 2 (R-027) แล้ว: ภาพ ScreenEvidence `dashboard-quota-session-bar` ทั้งสองธีม
+
+## R-027 · มุมมองตามผู้ให้บริการหรือตามประเภทโควตาในหน้าหลัก
+
+| | |
+|---|---|
+| สถานะ | 🧪 รอตรวจรับ (เฟส 2 ตาม Agent Roster · spec `Docs/SPEC_R027.md` · merge `5335678` + `bec4475` + `9c6a2a6`) |
+| วันที่ | 2026-12-04 |
+| แตะส่วนไหน | `MainWindow.xaml` แถบแท็บและส่วน gauge · `MainWindowViewModel` · `AppSettings` + `SettingsDialog` (ค่าใหม่หนึ่งค่า) · ใช้ตัวเลือกหน้าต่างของ `WidgetGauges` จาก [[R-025]] · เทสต์และ ScreenEvidence |
+| เกี่ยวกับ | [[R-025]] (widget มีตัวเลือกนี้แล้ว) · [[R-028]] · [[R-029]] |
+
+**คุณระบุ:**
+> 027 - ให้มีตัวเลือกมุมมอง โดยเป็นมุมมองตามผู้ให้บริการ (แบบเดิม) หรือมุมมองตามประเภทของ Quota เช่นหน้าจอ session ให้มีรวมกันของ 5-hour session ของ claude, codex, antigravity
+
+**ผมเข้าใจว่า:**
+widget ทำได้แล้วใน [[R-025]] ข้อนี้จึงเป็นของหน้าหลัก: เพิ่มค่า "มุมมอง" ใน Settings เลือกได้ ตามผู้ให้บริการ (แบบเดิม ค่าตั้งต้น) หรือตามประเภทโควตา
+- ตามประเภทโควตา: แท็บด้านบนเป็น Session / Weekly / Other (มีเฉพาะที่มีข้อมูล) แทนแท็บ Claude / Codex / Antigravity
+  แต่ละแท็บรวม gauge ของทุก service ที่ตั้งค่าแล้ว จัดกลุ่มตาม service พร้อมโลโก้ แสดง**ทุก**หน้าต่างของประเภทนั้น
+  (เช่น Weekly ของ Claude มีทั้ง Weekly และ Weekly Fable, Session ของ Antigravity มีทุก model group) เพราะหน้าหลักมีพื้นที่พอ
+- service ที่ไม่มีข้อมูลแสดง `--` พร้อมเหตุผลแบบ [[R-025]]
+- ส่วนอื่นของหน้าหลัก (กราฟ, ตาราง, stat tile, รายละเอียดเพิ่มเติม) เป็นข้อมูลราย service จึงไม่แสดงในมุมมองนี้
+  ผู้ใช้สลับกลับมุมมองตามผู้ให้บริการเพื่อดูได้
+- ค่านี้แยกจากค่าการจัดหน้าของ widget ใน [[R-025]]
+
+**ไม่รวม:**
+- ไม่เปลี่ยนวิธีดึงข้อมูล การ refresh และ tray
+- ไม่รวมกราฟหรือตัวเลข usage ข้าม service
+- จอ ESP32 อยู่ใน [[R-029]]
+
+**ตรวจรับเมื่อ:**
+- [ ] Settings มีตัวเลือกมุมมอง สลับแล้วหน้าหลักเปลี่ยนทันที ค่ายังอยู่หลังปิดเปิดแอป
+- [x] แท็บ Session มี 5-hour session ของ Claude, Codex และ Antigravity รวมกัน; แท็บ Weekly มีทุกหน้าต่างรายสัปดาห์ ค่าตรงกับมุมมองตามผู้ให้บริการ
+- [x] service ที่ไม่มีข้อมูลแสดง `--` กับเหตุผล
+- [x] หน้าต่างหลักที่ขนาดเล็กสุดและขนาดปกติ ทั้งสองธีม ไม่มีข้อความทับ (ตรวจด้วยภาพ ScreenEvidence)
+- [x] build, tests และ format ผ่าน
+- 2026-12-04 — ทดสอบแล้ว: Release build 0 warning · tests Domain 344, Application 311 (+25), Infrastructure 1,659, WPF 1,174 (+68) ผ่านทั้งหมด · MainViewTests/QuotaViewRenderTests 5 รอบติด 42/42 · `dotnet format --verify-no-changes` ผ่าน · `pwsh scripts/verify_packages.ps1` ผ่าน · verification 10 OK · ScreenEvidence 102 ภาพ
+- เกณฑ์ข้อ 2–3 ติ๊กจากเทสต์อัตโนมัติ (`QuotaPagesTests`, `MainViewTests`: ค่าบนหน้า quota เท่ากับมุมมองตามผู้ให้บริการ, service ที่ error แสดง `--` + เหตุผล) และภาพ `dashboard-quota-session/weekly/error/empty`; ข้อ 1 (สลับแล้วเปลี่ยนทันที ค่าอยู่หลังปิดเปิดแอป) รอคุณตรวจในแอป
+- ข้อ 4: ภาพ quota ที่ขนาดปกติและ 300 px ทั้งสองธีมไม่มีข้อความทับในส่วน gauge (หัวกลุ่มยาวตัดด้วย "…") — แถบหัวหน้าต่าง (ชื่อแอปชนปุ่ม Widget) ที่ 300 px เป็นของเดิมก่อน R-027 ไม่อยู่ในข้อนี้
+- Workflow: spec → Inspector A (opencode kimi-k3.1-pro แทน Codex ที่หมดโควตา) → WO4 Sonnet 5.5 ∥ Test Author qwen3.8-flash → Reviewer1 Fable 5.2 ∥ Reviewer2 opencode gemini-4-hydrogen (แทน Codex ตามคำสั่งผู้ใช้) → คำตัดสิน E1–E20 → Inspector B (เริ่มด้วย gemini เครดิตหมดกลางทาง ต่อด้วย kimi) mutant 25/25 ถูกจับหลังเพิ่มเทสต์ E20 → Integrator Sonnet 5.5 · Test Author ได้รันเทสต์กับโค้ดจริงในรอบ 3–4 (หลังเทสต์ชุดหลักเขียนจาก spec แล้ว)
+
+## R-026 · ย่อขนาด gauge ในหน้าหลักได้
+
+| | |
+|---|---|
+| สถานะ | 🧪 รอตรวจรับ (เฟส 1 ตาม Agent Roster · spec `Docs/SPEC_R026_R028.md` · merge `d247702`; แก้ชื่อทับในเฟส 2 · E18b ใน `Docs/SPEC_R027.md`) |
+| วันที่ | 2026-12-04 |
+| แตะส่วนไหน | `MainWindow.xaml` ส่วน gauge (ตอนนี้สูงคงที่ 190) · `GaugeControl` · `AppSettings` + `SettingsDialog` ส่วน Appearance (ค่าใหม่หนึ่งค่า) · ScreenEvidence และเทสต์ |
+| เกี่ยวกับ | [[R-027]] · [[R-028]] |
+
+**คุณระบุ:**
+> 026 - ให้มีการปรับย่อขนาดของ guage ได้ครับ เนื่องจากหน้าจอย่อได้จำกัด
+
+**ผมเข้าใจว่า:**
+gauge ในหน้าหลักสูงคงที่ 190 px ทำให้หน้าต่างที่เล็กลงต้องเลื่อนดู จึงเพิ่มค่า "ขนาด gauge" ใน Settings › Appearance
+เลือกได้ Large (190 แบบเดิม ค่าตั้งต้น) / Medium / Small มีผลทันที
+- ขนาดเล็กลงทำให้ใส่ gauge ต่อแถวได้มากขึ้นและการ์ดเตี้ยลง ตัวเลข ชื่อ คำระดับ และเวลารีเซ็ตย่อตามสัดส่วนแต่ยังอ่านได้
+- ถ้าเลือกรูปแบบ Bar ([[R-028]]) ค่านี้ใช้กับความสูงของแถบด้วย
+
+**ไม่รวม:**
+- widget ไม่เกี่ยว เพราะ gauge ของ widget ย่อตามขนาดหน้าต่างอยู่แล้ว
+- ไม่เปลี่ยนขนาดต่ำสุดของหน้าต่างหลัก (300×220) ขนาดตัวอักษรของส่วนอื่น และกราฟ
+
+**ตรวจรับเมื่อ:**
+- [ ] Settings › Appearance เลือก Large/Medium/Small แล้ว gauge ในหน้าหลักเปลี่ยนขนาดทันที ค่ายังอยู่หลังปิดเปิดแอป
+- [ ] ที่ Small หน้าต่างหลักแสดง gauge ของแต่ละแท็บได้ครบในความสูงที่น้อยกว่า Large ชัดเจน
+- [x] ทุกขนาด ทั้งสองธีม ไม่มีข้อความทับหรือล้นการ์ด (ตรวจด้วยภาพ ScreenEvidence)
+- [x] build, tests และ format ผ่าน
+
+ผลทดสอบ (2026-12-04, Release, หลัง merge `d247702`): build 0/0 · เทสต์ 344 + 286 + 1,659 + 1,106 = 3,395 ผ่าน (เพิ่มจากก่อนเฟส 104 ข้อ) · format สะอาด · verify_packages และ verification (10) ผ่าน · ScreenEvidence 88 ภาพ: Large/Medium/Small และ Bar ทั้งสองธีมไม่มีข้อความทับ ภาพเดิม 58 จาก 60 ตรงกับก่อนแก้ทุกพิกเซล (ต่างเฉพาะ `settings-*` ที่มีกลุ่ม Appearance ใหม่) · ข้อ 1–2 ต้องให้คุณดูในแอปจริง
+
+หมายเหตุ (คำตัดสิน D1): ขนาดเล็กลง**ไม่**ทำให้ได้ gauge ต่อแถวมากขึ้น เพราะแต่ละกลุ่มแสดงครบในแถวเดียวอยู่แล้ว สิ่งที่ได้คือความสูงที่ลดลง (Large 190 → Medium 150 → Small 110 px) — ข้อความ "ใส่ gauge ต่อแถวได้มากขึ้น" ข้างบนจึงไม่ถูก
+
+**Workflow:** ตาม Agent Roster — Coding Owner (Opus 5.5) spec · Inspector A/B (Codex GPT-6-Sol) · Writing Owner 4 (Claude Sonnet 5.5) · Test Author (opencode qwen3.8-flash) · Reviewer1 (Claude Fable 5.2 — Agent tool ไม่มี 5.1) · Reviewer2 (Codex GPT-6.1-Sol) · Integrator (Claude Sonnet 5.5)
+
+- 2026-12-04 — ไม่ผ่าน: ภาพ `dashboard-quota-weekly-small` ของเฟส 2 แสดงว่าที่ขนาด Small ชื่อหน้าต่างยาว (เช่น "Gemini Models · Weekly") ทับเส้นวงโค้ง ภาพเฟส 1 ใช้แต่แท็บ Claude ที่ชื่อสั้นจึงไม่เห็น — กลับเป็น 🔨
 - 2026-12-04 — แก้แล้ว (E18b): ชื่อในวงโค้งตัดบรรทัดตามช่องว่างภายในวงโค้งของแต่ละบรรทัด ยาวเกินสองบรรทัดจึงใส่ "…" — Large: "Gemini / Models · Session" ไม่ทับแล้ว · Small ที่มีบรรทัดรองใต้ชื่อเหลือบรรทัดเดียว จึงเป็น "Gemini…" (ผู้ใช้เลือกคงไว้ 2026-12-04: "ให้คงไว้ได้ครับ") · ภาพ Large/Medium อื่นเหมือนเดิมทุก pixel
 
 ## R-025 · widget แสดงผลแบบจอ ESP32
