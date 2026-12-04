@@ -60,10 +60,11 @@
 
 | | |
 |---|---|
-| สถานะ | 🔨 กำลังทำ (เฟส 1 ตาม Agent Roster · spec `Docs/SPEC_R026_R028.md`) |
+| สถานะ | 🧪 รอตรวจรับ (เฟส 1 ตาม Agent Roster · spec `Docs/SPEC_R026_R028.md` · merge `d247702`) |
 | วันที่ | 2026-12-04 |
 | แตะส่วนไหน | หน้าต่างใหม่ "ESP32 display" (เปิดจากเมนู Settings) · `AppSettings` (ค่าใหม่สองค่า) · ตัวส่ง serial (`DisplayFrame`/`DisplayFeed`) เพิ่มฟิลด์มุมมองและรูปแบบ · `docs/PROTOCOL.md` และ firmware ใน `D:\Dev\ESP32\AIMonitor` (นอก repo นี้: `ui.cpp` เพิ่มมุมมองทีละ service และรูปแบบแถบ) |
-| เกี่ยวกับ | [[R-022]] (protocol v1) · [[R-027]] (มุมมอง) · [[R-028]] (รูปแบบ gauge/แถบ) · [[R-023]] (พักไว้) |
+| เกี่ยวกับ | [[R-022]] (protocol v1) · [[ผลทดสอบ: ดู R-026 (เฟสเดียวกัน) · รอบรีวิวพบและแก้แล้ว: preview ไม่ถึงหน้าหลัก (D16), สีแถบค้างหลังสลับธีม (D17) · แถวแบบย่อใน widget ไม่มีคำระดับและนับถอยหลังเมื่อพื้นที่ไม่พอ (D5) · ข้อ 3 ส่วนหน้าหลักแบบชนิดโควตารอเฟส 2 (R-027) · ข้อ 1–2 ต้องให้คุณดูในแอปจริง
+R-027]] (มุมมอง) · [[R-028]] (รูปแบบ gauge/แถบ) · [[R-023]] (พักไว้) |
 
 **คุณระบุ:**
 > 029 - ให้มีหน้าจอสำหรับเลือกมุมมองต่างๆ และ theme สำหรับส่งไป esp32 ครับ
@@ -90,16 +91,20 @@
 - [ ] กดเลือกแล้วจอบอร์ดเปลี่ยนภายใน 2 วินาทีโดยไม่ต้องรอ refresh
 - [ ] ทั้ง 4 แบบ (ชนิดโควตา/service × gauge/แถบ) บนบอร์ดจริง ทั้งแนวตั้งและแนวนอน ไม่มีข้อความทับหรือล้นจอ ค่าตรงกับแอป
 - [ ] บอร์ดที่ยังเป็น firmware เดิมยังแสดงผลได้เหมือนเดิมเมื่อได้รับ snapshot ที่มีฟิลด์ใหม่
-- [ ] build, tests และ format ผ่าน; firmware build ผ่าน; มีเทสต์ของ JSON ที่ส่ง
+- [ ] - [x], tests และ format ผ่าน; firmware build ผ่าน; มีเทสต์ของ JSON ที่ส่ง
 
 ## R-028 · เลือกรูปแบบการแสดงผลเป็น gauge หรือแถบ ทั้งหน้าหลักและ widget
 
 | | |
 |---|---|
-| สถานะ | 🔨 กำลังทำ (เฟส 1 ตาม Agent Roster · spec `Docs/SPEC_R026_R028.md`) |
+| สถานะ | 🧪 รอตรวจรับ (เฟส 1 ตาม Agent Roster · spec `Docs/SPEC_R026_R028.md` · merge `d247702`) |
 | วันที่ | 2026-12-04 |
 | แตะส่วนไหน | `AppSettings` + `SettingsDialog` ส่วน Appearance (ค่าใหม่หนึ่งค่า) · `MainWindow.xaml` ส่วน gauge · control ใหม่สำหรับแถบ · `WidgetWindow` / `WidgetLayout` · `LiveSettingsApplier` · ScreenEvidence และเทสต์ |
-| เกี่ยวกับ | [[R-025]] (gauge ของ widget) · [[R-026]] (ขนาด) · [[R-027]] (มุมมอง) · [[R-029]] (ใช้ความหมายเดียวกันกับจอ ESP32) |
+| เกี่ยวกับ | [[ผลทดสอบ (2026-12-04, Release, หลัง merge `d247702`): build 0/0 · เทสต์ 344 + 286 + 1,659 + 1,106 = 3,395 ผ่าน (เทสต์ใหม่ของ Test Author 102 ข้อ) · format สะอาด · verify_packages และ verification (10) ผ่าน · ScreenEvidence 88 ภาพ: Large/Medium/Small และ Bar ทั้งสองธีมไม่มีข้อความทับ ภาพเดิม 58 จาก 60 ตรงกับก่อนแก้ทุกพิกเซล (ต่างเฉพาะ `settings-*` ที่มีกลุ่ม Appearance ใหม่) · ข้อ 1–2 ต้องให้คุณดูในแอปจริง
+หมายเหตุ (คำตัดสิน D1): ขนาดเล็กลง**ไม่**ทำให้ได้ gauge ต่อแถวมากขึ้น เพราะแต่ละกลุ่มแสดงครบในแถวเดียวอยู่แล้ว สิ่งที่ได้คือความสูงที่ลดลง (Large 190 → Medium 150 → Small 110 px) — ข้อความ "ใส่ gauge ต่อแถวได้มากขึ้น" ข้างบนจึงไม่ถูก
+
+**Workflow:** ตาม Agent Roster — Coding Owner (Opus 5.5) spec · Inspector A/B (Codex GPT-6-Sol) · Writing Owner 4 (Claude Sonnet 5.5) · Test Author (opencode qwen3.8-flash) · Reviewer1 (Claude Fable 5.2 — Agent tool ไม่มี 5.1) · Reviewer2 (Codex GPT-6.1-Sol) · Integrator (Claude Sonnet 5.5)
+R-025]] (gauge ของ widget) · [[R-026]] (ขนาด) · [[R-027]] (มุมมอง) · [[R-029]] (ใช้ความหมายเดียวกันกับจอ ESP32) |
 
 **คุณระบุ:**
 > 028 - ปรับ theme ได้ โดยเลือกเป็น guage หรือเป็น bar ทั้งหน้าหลักและ widget
@@ -121,8 +126,8 @@
 - [ ] Settings › Appearance เลือก Gauge/Bar แล้วหน้าหลักและ widget เปลี่ยนทันที ค่ายังอยู่หลังปิดเปิดแอป
 - [ ] แบบ Bar แสดงค่า สีระดับ คำระดับ และเวลารีเซ็ตตรงกับแบบ Gauge ของหน้าต่างเดียวกัน
 - [ ] ใช้ได้กับทั้งมุมมองทีละ service และทีละชนิดโควตา ([[R-025]], [[R-027]])
-- [ ] widget ทุกขนาด (150×96 ถึง 300×300) ทั้งสองธีม ไม่มีข้อความทับหรือล้นกรอบ (ตรวจด้วยภาพ ScreenEvidence)
-- [ ] build, tests และ format ผ่าน
+- [x] widget ทุกขนาด (150×96 ถึง 300×300) ทั้งสองธีม ไม่มีข้อความทับหรือล้นกรอบ (ตรวจด้วยภาพ ScreenEvidence)
+- [ ] - [x], tests และ format ผ่าน
 
 ## R-027 · มุมมองตามผู้ให้บริการหรือตามประเภทโควตาในหน้าหลัก
 
@@ -183,7 +188,7 @@ gauge ในหน้าหลักสูงคงที่ 190 px ทำให
 **ตรวจรับเมื่อ:**
 - [ ] Settings › Appearance เลือก Large/Medium/Small แล้ว gauge ในหน้าหลักเปลี่ยนขนาดทันที ค่ายังอยู่หลังปิดเปิดแอป
 - [ ] ที่ Small หน้าต่างหลักแสดง gauge ของแต่ละแท็บได้ครบในความสูงที่น้อยกว่า Large ชัดเจน
-- [ ] ทุกขนาด ทั้งสองธีม ไม่มีข้อความทับหรือล้นการ์ด (ตรวจด้วยภาพ ScreenEvidence)
+- [x] ทุกขนาด ทั้งสองธีม ไม่มีข้อความทับหรือล้นการ์ด (ตรวจด้วยภาพ ScreenEvidence)
 - [ ] build, tests และ format ผ่าน
 R-025, PAR-026, PAR-027, PAR-028 เป็น Verified
 - 2026-10-01 — เฟส 7 เพิ่ม Reports, Export, Version Check, Documents: `UsageReportGenerator` (build from snapshots, ไม่ fetch ใหม่, รองรับ Markdown/CSV/HTML), `GitHubVersionChecker` (read-only /releases/latest + /tags fallback, semantic version), `UsageLogDialog`/`UsageLogViewModel` (preview+save CSV/MD/HTML, print via PrintDialog), `AboutDialog`/`AboutViewModel` (developer info, async GitHub check, GPL-3.0, README); wire ปุ่ม Usage Log และ About ใน MainWindow และ tray menu; เพิ่ม tests 24 ข้อ รวม Full test suite 939 tests ผ่าน 100% — PAR-030, PAR-031, PAR-033, PAR-034 เป็น Verified
