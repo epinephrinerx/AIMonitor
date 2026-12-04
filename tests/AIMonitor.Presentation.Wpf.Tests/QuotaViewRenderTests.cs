@@ -423,7 +423,8 @@ public sealed class QuotaViewRenderTests
         {
             session.Dispose();
             _ = coordinator.DisposeAsync();
-        });
+        }
+        );
     }
 
     private static ProviderSnapshot Snapshot(
@@ -463,7 +464,8 @@ public sealed class QuotaViewRenderTests
             }
 
             offscreen.Dispose();
-        });
+        }
+        );
     }
 
     /// <summary>Runs the pending dispatcher work (settings-sync posts queue at Normal) and lets WPF
