@@ -494,7 +494,7 @@ permissions และ error propagation ของ OpenAI/Gemini เทียบ�
 **ความคืบหน้า:**
 - 2026-10-15 — ปรับปรุงคำแนะนำ login ใน `ProviderMeta.OpenAi.SetupHint` และ `OpenAiLiveQuotaClient.SetupHint`; ซิงก์ assertion ใน `ProviderMetaTests`; ผ่าน `dotnet build` (0 warnings/errors), `dotnet format` (สะอาด) และ `dotnet test` (1,403 passed ครบถ้วน); สรุปข้อมูลเพิ่มเติมที่พร้อมแสดงผลใน `Docs/HANDOFF_R008.md`
 - 2026-10-16 — ผู้ใช้ตรวจคำแนะนำ login ใน UI จริงแล้วผ่าน
-- 2026-12-04 — แก้แล้ว (E18b): ชื่อในวงโค้งตัดบรรทัดตามช่องว่างภายในวงโค้งของแต่ละบรรทัด ยาวเกินสองบรรทัดจึงใส่ "…" — Large: "Gemini / Models · Session" ไม่ทับแล้ว · Small ที่มีบรรทัดรองใต้ชื่อเหลือบรรทัดเดียว จึงเป็น "Gemini…" (รอคุณเลือกว่าจะคงไว้หรือซ่อนบรรทัดรอง) · ภาพ Large/Medium อื่นเหมือนเดิมทุก pixel
+- 2026-12-04 — แก้แล้ว (E18b): ชื่อในวงโค้งตัดบรรทัดตามช่องว่างภายในวงโค้งของแต่ละบรรทัด ยาวเกินสองบรรทัดจึงใส่ "…" — Large: "Gemini / Models · Session" ไม่ทับแล้ว · Small ที่มีบรรทัดรองใต้ชื่อเหลือบรรทัดเดียว จึงเป็น "Gemini…" (ผู้ใช้เลือกคงไว้ 2026-12-04: "ให้คงไว้ได้ครับ") · ภาพ Large/Medium อื่นเหมือนเดิมทุก pixel
 
 ## R-025 · widget แสดงผลแบบจอ ESP32
 
