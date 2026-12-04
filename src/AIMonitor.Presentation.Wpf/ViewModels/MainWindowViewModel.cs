@@ -411,6 +411,75 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     private string ThemePreference => _settingsSession.Current.Theme;
 
+    private bool _isBarStyle;
+    private MeterMetrics _meterMetrics = MeterSizing.For(AppSettings.GaugeSizeLarge);
+    private System.Windows.Thickness _cardPadding = new(12, 10, 12, 10);
+
+    /// <summary>R-028: meter cards show a bar instead of a gauge.</summary>
+    public bool IsBarStyle => _isBarStyle;
+
+    /// <summary>R-026: height of the gauge in a meter card.</summary>
+    public double GaugeHeight => _meterMetrics.GaugeHeight;
+
+    /// <summary>R-026: thickness of the bar in a bar-style meter card.</summary>
+    public double BarThickness => _meterMetrics.BarThickness;
+
+    public System.Windows.Thickness CardPadding => _cardPadding;
+    public double SeverityFont => _meterMetrics.SeverityFont;
+    public double ResetFont => _meterMetrics.ResetFont;
+    public double BarTitleFont => _meterMetrics.BarTitleFont;
+    public double BarValueFont => _meterMetrics.BarValueFont;
+
+    /// <summary>Applies the meter style and gauge size (R-026, R-028); notifies only for values that changed.</summary>
+    public void ApplyAppearance(string meterStyle, string gaugeSize)
+    {
+        var bar = meterStyle == AppSettings.MeterStyleBar;
+        if (bar != _isBarStyle)
+        {
+            _isBarStyle = bar;
+            OnPropertyChanged(nameof(IsBarStyle));
+        }
+
+        var next = MeterSizing.For(gaugeSize);
+        var previous = _meterMetrics;
+        _meterMetrics = next;
+        if (next.GaugeHeight != previous.GaugeHeight)
+        {
+            OnPropertyChanged(nameof(GaugeHeight));
+        }
+
+        if (next.BarThickness != previous.BarThickness)
+        {
+            OnPropertyChanged(nameof(BarThickness));
+        }
+
+        if (next.PadX != previous.PadX || next.PadY != previous.PadY)
+        {
+            _cardPadding = new System.Windows.Thickness(next.PadX, next.PadY, next.PadX, next.PadY);
+            OnPropertyChanged(nameof(CardPadding));
+        }
+
+        if (next.SeverityFont != previous.SeverityFont)
+        {
+            OnPropertyChanged(nameof(SeverityFont));
+        }
+
+        if (next.ResetFont != previous.ResetFont)
+        {
+            OnPropertyChanged(nameof(ResetFont));
+        }
+
+        if (next.BarTitleFont != previous.BarTitleFont)
+        {
+            OnPropertyChanged(nameof(BarTitleFont));
+        }
+
+        if (next.BarValueFont != previous.BarValueFont)
+        {
+            OnPropertyChanged(nameof(BarValueFont));
+        }
+    }
+
     public event Action? RequestOpenSettings;
     public event Action? RequestSwitchToWidget;
     public event Action? RequestOpenLog;

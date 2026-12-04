@@ -22,6 +22,7 @@ public sealed class LiveSettingsApplier
     private bool? _lastAppliedWidgetAlwaysOnTop;
     private bool? _lastAppliedWidgetRotation;
     private string? _lastAppliedWidgetPages;
+    private string? _lastAppliedMeterStyle;
     private bool _hasAppliedWidgetSettings;
 
     public LiveSettingsApplier(
@@ -56,6 +57,8 @@ public sealed class LiveSettingsApplier
         _mainViewModel.ApplyAgentBudgets(
             settings.AgentBudgets ?? new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase));
 
+        _mainViewModel.ApplyAppearance(settings.MeterStyle, settings.GaugeSize);
+
         var refreshInterval = TimeSpan.FromSeconds(settings.RefreshIntervalSeconds);
         if (_lastAppliedRefreshInterval != refreshInterval)
         {
@@ -67,7 +70,8 @@ public sealed class LiveSettingsApplier
             || _lastAppliedWidgetOpacity != settings.WidgetOpacity
             || _lastAppliedWidgetAlwaysOnTop != settings.WidgetAlwaysOnTop
             || _lastAppliedWidgetRotation != settings.WidgetRotationEnabled
-            || _lastAppliedWidgetPages != settings.WidgetPages;
+            || _lastAppliedWidgetPages != settings.WidgetPages
+            || _lastAppliedMeterStyle != settings.MeterStyle;
 
         if (widgetSettingsChanged)
         {
@@ -76,6 +80,7 @@ public sealed class LiveSettingsApplier
             _lastAppliedWidgetAlwaysOnTop = settings.WidgetAlwaysOnTop;
             _lastAppliedWidgetRotation = settings.WidgetRotationEnabled;
             _lastAppliedWidgetPages = settings.WidgetPages;
+            _lastAppliedMeterStyle = settings.MeterStyle;
             _hasAppliedWidgetSettings = true;
         }
 

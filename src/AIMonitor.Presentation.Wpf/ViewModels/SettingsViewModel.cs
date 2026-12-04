@@ -25,6 +25,8 @@ public sealed class SettingsViewModel : ViewModelBase
     private double _widgetOpacity;
     private bool _widgetAlwaysOnTop;
     private bool _widgetPagesByQuota;
+    private string _meterStyle;
+    private string _gaugeSize;
     private int _chartRangeDays;
     private WindowSizeOption _selectedWindowSize;
 
@@ -76,6 +78,8 @@ public sealed class SettingsViewModel : ViewModelBase
         _widgetOpacity = Math.Clamp(_entrySettings.WidgetOpacity, 0.25, 1.0);
         _widgetAlwaysOnTop = _entrySettings.WidgetAlwaysOnTop;
         _widgetPagesByQuota = _entrySettings.WidgetPages == AppSettings.WidgetPagesByQuota;
+        _meterStyle = _entrySettings.MeterStyle;
+        _gaugeSize = _entrySettings.GaugeSize;
         _chartRangeDays = _entrySettings.ChartRangeDays;
         _selectedWindowSize = WindowSizeOption.FromSize(_entrySettings.DashboardWidth, _entrySettings.DashboardHeight);
 
@@ -315,6 +319,32 @@ public sealed class SettingsViewModel : ViewModelBase
 
     private string WidgetPages => _widgetPagesByQuota ? AppSettings.WidgetPagesByQuota : AppSettings.WidgetPagesByService;
 
+    /// <summary>R-028: "gauge" or "bar", previewed live.</summary>
+    public string MeterStyle
+    {
+        get => _meterStyle;
+        set
+        {
+            if (SetProperty(ref _meterStyle, value))
+            {
+                ApplyPreview();
+            }
+        }
+    }
+
+    /// <summary>R-026: "large", "medium" or "small", previewed live.</summary>
+    public string GaugeSize
+    {
+        get => _gaugeSize;
+        set
+        {
+            if (SetProperty(ref _gaugeSize, value))
+            {
+                ApplyPreview();
+            }
+        }
+    }
+
     public int ChartRangeDays
     {
         get => _chartRangeDays;
@@ -366,6 +396,8 @@ public sealed class SettingsViewModel : ViewModelBase
             WidgetOpacity = WidgetOpacity,
             WidgetAlwaysOnTop = WidgetAlwaysOnTop,
             WidgetPages = WidgetPages,
+            MeterStyle = MeterStyle,
+            GaugeSize = GaugeSize,
             DashboardWidth = SelectedWindowSize.Width,
             DashboardHeight = SelectedWindowSize.Height,
             AgentBudgets = BuildBudgetsFromRows()
@@ -403,6 +435,8 @@ public sealed class SettingsViewModel : ViewModelBase
                 WidgetOpacity = WidgetOpacity,
                 WidgetAlwaysOnTop = WidgetAlwaysOnTop,
                 WidgetPages = WidgetPages,
+                MeterStyle = MeterStyle,
+                GaugeSize = GaugeSize,
                 ChartRangeDays = ChartRangeDays,
                 DashboardWidth = SelectedWindowSize.Width,
                 DashboardHeight = SelectedWindowSize.Height,
@@ -468,6 +502,8 @@ public sealed class SettingsViewModel : ViewModelBase
             WidgetOpacity = _entrySettings.WidgetOpacity,
             WidgetAlwaysOnTop = _entrySettings.WidgetAlwaysOnTop,
             WidgetPages = _entrySettings.WidgetPages,
+            MeterStyle = _entrySettings.MeterStyle,
+            GaugeSize = _entrySettings.GaugeSize,
             DashboardWidth = _entrySettings.DashboardWidth,
             DashboardHeight = _entrySettings.DashboardHeight,
             AgentBudgets = _entrySettings.AgentBudgets

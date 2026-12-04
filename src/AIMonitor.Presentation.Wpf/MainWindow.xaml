@@ -247,7 +247,7 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                                                    BorderThickness="1" CornerRadius="10" Padding="12,10">
+                                                    BorderThickness="1" CornerRadius="10" Padding="{Binding DataContext.CardPadding, RelativeSource={RelativeSource AncestorType=Window}}">
                                                 <Border.Style>
                                                     <Style TargetType="Border">
                                                         <!-- I18: default margin lives in the style so the wrap trigger can override it. -->
@@ -260,13 +260,84 @@
                                                     </Style>
                                                 </Border.Style>
                                                 <StackPanel>
+                                                    <!-- R-026: gauge height follows the gauge size; R-028: bar style swaps the gauge for a bar block. -->
                                                     <controls:GaugeControl Value="{Binding Value}" ValueText="{Binding ValueText}"
                                                                            Title="{Binding GaugeTitle}" Subtitle="{Binding Subtitle}"
-                                                                           Severity="{Binding Severity}" Height="190" />
-                                                    <TextBlock Text="{Binding SeverityText}" HorizontalAlignment="Center" FontWeight="SemiBold"
-                                                               Foreground="{Binding GaugeBrush}" Margin="0,4,0,0" />
-                                                    <TextBlock Text="{Binding ResetText}" HorizontalAlignment="Center" FontSize="11"
-                                                               Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" TextWrapping="Wrap" TextAlignment="Center" />
+                                                                           Severity="{Binding Severity}" Height="{Binding DataContext.GaugeHeight, RelativeSource={RelativeSource AncestorType=Window}}">
+                                                        <controls:GaugeControl.Style>
+                                                            <Style TargetType="controls:GaugeControl">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding DataContext.IsBarStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </controls:GaugeControl.Style>
+                                                    </controls:GaugeControl>
+                                                    <StackPanel>
+                                                        <StackPanel.Style>
+                                                            <Style TargetType="StackPanel">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding DataContext.IsBarStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Visible" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </StackPanel.Style>
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Grid.Column="0" Text="{Binding GaugeTitle}" FontSize="{Binding DataContext.BarTitleFont, RelativeSource={RelativeSource AncestorType=Window}}" FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                            <TextBlock Grid.Column="1" Text="{Binding ValueText}" FontSize="{Binding DataContext.BarValueFont, RelativeSource={RelativeSource AncestorType=Window}}" FontWeight="Bold"
+                                                                       Foreground="{Binding GaugeBrush}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                                        </Grid>
+                                                        <TextBlock Text="{Binding Subtitle}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                                                   Foreground="{DynamicResource TextSecondaryBrush}">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding Subtitle}" Value="">
+                                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                        <controls:MeterBar Value="{Binding Value}" HasValue="{Binding HasPercent}" Fill="{Binding GaugeBrush}"
+                                                                           Height="{Binding DataContext.BarThickness, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,4,0,0" />
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding SeverityText}" FontWeight="SemiBold" FontSize="{Binding DataContext.SeverityFont, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                               Foreground="{Binding GaugeBrush}" Margin="0,4,0,0">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="HorizontalAlignment" Value="Center" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding DataContext.IsBarStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                                        <Setter Property="HorizontalAlignment" Value="Left" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                    <TextBlock Text="{Binding ResetText}" FontSize="{Binding DataContext.ResetFont, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                               Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" TextWrapping="Wrap">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="HorizontalAlignment" Value="Center" />
+                                                                <Setter Property="TextAlignment" Value="Center" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding DataContext.IsBarStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                                        <Setter Property="HorizontalAlignment" Value="Left" />
+                                                                        <Setter Property="TextAlignment" Value="Left" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
                                                 </StackPanel>
                                             </Border>
                                         </DataTemplate>

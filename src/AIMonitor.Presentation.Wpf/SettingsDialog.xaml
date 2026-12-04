@@ -60,13 +60,6 @@
                         <CheckBox Content="Show icon in System Tray" IsChecked="{Binding ShowTrayIcon}"
                                   Foreground="{DynamicResource TextPrimaryBrush}" />
 
-                        <TextBlock Text="Theme" Style="{StaticResource FieldLabel}" />
-                        <ComboBox SelectedValuePath="Tag" SelectedValue="{Binding Theme, Mode=TwoWay}" Padding="6">
-                            <ComboBoxItem Content="Follow Windows · default" Tag="system" />
-                            <ComboBoxItem Content="Light" Tag="light" />
-                            <ComboBoxItem Content="Dark" Tag="dark" />
-                        </ComboBox>
-
                         <TextBlock x:Name="DefaultWindowSizeLabel" Text="Default window size" Style="{StaticResource FieldLabel}" />
                         <ComboBox x:Name="WindowSizeComboBox"
                                   ItemsSource="{Binding WindowSizeOptions}"
@@ -94,6 +87,34 @@
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>
+                    </StackPanel>
+                </Border>
+
+                <!-- Appearance -->
+                <Border Style="{StaticResource GroupCard}">
+                    <StackPanel>
+                        <TextBlock Text="Appearance" Style="{StaticResource GroupTitle}" />
+                        <TextBlock Text="Theme" Style="{StaticResource FieldLabel}" Margin="0,0,0,4" />
+                        <ComboBox SelectedValuePath="Tag" SelectedValue="{Binding Theme, Mode=TwoWay}" Padding="6">
+                            <ComboBoxItem Content="Follow Windows · default" Tag="system" />
+                            <ComboBoxItem Content="Light" Tag="light" />
+                            <ComboBoxItem Content="Dark" Tag="dark" />
+                        </ComboBox>
+
+                        <TextBlock Text="Meter style" Style="{StaticResource FieldLabel}" />
+                        <ComboBox x:Name="MeterStyleComboBox" SelectedValuePath="Tag" SelectedValue="{Binding MeterStyle, Mode=TwoWay}" Padding="6">
+                            <ComboBoxItem Content="Gauge · default" Tag="gauge" />
+                            <ComboBoxItem Content="Bar" Tag="bar" />
+                        </ComboBox>
+
+                        <TextBlock Text="Gauge size" Style="{StaticResource FieldLabel}" />
+                        <ComboBox x:Name="GaugeSizeComboBox" SelectedValuePath="Tag" SelectedValue="{Binding GaugeSize, Mode=TwoWay}" Padding="6">
+                            <ComboBoxItem Content="Large · default" Tag="large" />
+                            <ComboBoxItem Content="Medium" Tag="medium" />
+                            <ComboBoxItem Content="Small" Tag="small" />
+                        </ComboBox>
+                        <TextBlock Text="Gauge size applies to the main window. The widget fits its meters to its own size."
+                                   Style="{StaticResource Hint}" />
                     </StackPanel>
                 </Border>
 
