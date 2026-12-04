@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Windows.Controls;
 using AIMonitor.Application.Providers;
 using AIMonitor.Application.Settings;
@@ -16,6 +17,13 @@ namespace AIMonitor.Presentation.Wpf.Tests;
 /// null-write behaviour, E19 answers the round-1 questions 2, 3, 4 and 6). Expected values are
 /// copied from the spec or hand-derived; the hand calculations are in the test comments.
 /// The tests compile once the phase-2 code lands.
+/// Round 4 (handoff 1): the fixture installs a private <see cref="QueuedSyncContext"/> around the
+/// view model's construction — the same pattern as MainWindowViewModelAgyCompositionTests /
+/// MainWindowViewModelOpenCodeChartWiringTests — because the app always builds the view model on a
+/// thread that has a UI SynchronizationContext. Without one the settings-changed sync the view model
+/// captures posts to the thread pool and races the next tab click (the SelectingQuotaPages flake);
+/// with it, every step settles deterministically: click → flush → pump. Every flush site therefore
+/// goes through <c>Fixture.SettleAsync</c> (flush, then Drain).
 /// </summary>
 [Collection("Wpf")]
 public sealed class MainViewTests
@@ -193,7 +201,7 @@ public sealed class MainViewTests
         Assert.Same(fixture.Main.OpenAiTab, fixture.Main.SelectedTab); // the last provider tab (ActiveProviderTabId "openai")
         Assert.Equal("openai", fixture.Session.Current.ActiveProvider); // never overwritten by the mapping
 
-        await fixture.Session.FlushAsync();
+        await fixture.SettleAsync();
         Assert.Empty(fixture.Store.SavedSettings); // E2: no save on any mapping path
     }
 
@@ -223,7 +231,7 @@ public sealed class MainViewTests
         // Q3/E6: All agents stays selected in both views (E10: it is not affected by the quota view).
         await using var fixture = new Fixture(new AppSettings());
         fixture.Main.SelectedTabItem = fixture.Main.AllAgentsTab; // a user click persists "all-agents"
-        await fixture.Session.FlushAsync();
+        await fixture.SettleAsync();
 
         fixture.Main.ApplyView(AppSettings.MainViewByQuota);
         Assert.True(fixture.Main.IsAllAgentsSelected);
@@ -288,7 +296,7 @@ public sealed class MainViewTests
         await using var fixture = new Fixture(new AppSettings());
         var main = fixture.Main;
         main.SelectedTabItem = main.ClaudeTab; // a user click — a no-op here: the fixture starts with ClaudeTab selected (AppSettings default ActiveProvider "claude") and the setter returns early on the same reference, as before R-027
-        await fixture.Session.FlushAsync();
+        await fixture.SettleAsync();
         var itemEvents = 0;
         main.PropertyChanged += (_, e) =>
         {
@@ -304,7 +312,7 @@ public sealed class MainViewTests
         Assert.Equal(1, itemEvents); // one notification, like before the change
 
         main.SelectedTabItem = main.ClaudeTab; // re-select so the switch maps a provider tab (Q3)
-        await fixture.Session.FlushAsync();
+        await fixture.SettleAsync();
         main.ApplyView(AppSettings.MainViewByQuota); // the replacement maps the selection (E12 fallback)
         Assert.Same(main.SessionPage, main.SelectedTabItem);
         itemEvents = 0;
@@ -314,7 +322,7 @@ public sealed class MainViewTests
         Assert.Same(main.SessionPage, main.SelectedTab);
         Assert.Equal(1, itemEvents);
 
-        await fixture.Session.FlushAsync();
+        await fixture.SettleAsync();
         // Exactly one save: the re-select click persisted "claude" — the first click hit the
         // already-selected ClaudeTab (same-reference early return, so it persisted nothing, as before
         // R-027) and the null writes and the mapping saved nothing either (E2).
@@ -392,12 +400,12 @@ public sealed class MainViewTests
         fixture.Main.ApplyView(AppSettings.MainViewByQuota);
 
         fixture.Main.SelectedTabItem = fixture.Main.WeeklyPage; // a user click (E2: only clicks persist)
-        await fixture.Session.FlushAsync();
+        await fixture.SettleAsync();
         Assert.Equal("quota-weekly", fixture.Session.Current.ActiveProvider);
         Assert.Equal("quota-weekly", fixture.Store.SavedSettings[^1].ActiveProvider);
 
         fixture.Main.SelectedTabItem = fixture.Main.SessionPage;
-        await fixture.Session.FlushAsync();
+        await fixture.SettleAsync();
         Assert.Equal("quota-session", fixture.Session.Current.ActiveProvider);
         Assert.False(fixture.Main.IsAllAgentsSelected);
     }
@@ -529,7 +537,7 @@ public sealed class MainViewTests
         Assert.Contains(main.OtherPage, main.Tabs); // E12: the page holds a real meter
 
         main.SelectedTabItem = main.OtherPage; // a user click (Q4)
-        await fixture.Session.FlushAsync();
+        await fixture.SettleAsync();
         Assert.Equal("quota-other", fixture.Session.Current.ActiveProvider);
 
         fixture.Claude.Handler = (_, _) => Task.FromResult(Configured("claude", SessionMeter()));
@@ -537,7 +545,7 @@ public sealed class MainViewTests
 
         Assert.DoesNotContain(main.OtherPage, main.Tabs);
         Assert.Same(main.SessionPage, main.SelectedTab); // Q7: the fallback
-        await fixture.Session.FlushAsync();
+        await fixture.SettleAsync();
         Assert.Equal(["quota-other"], fixture.Store.SavedSettings.Select(static s => s.ActiveProvider).ToList()); // E2
         Assert.Equal("quota-other", fixture.Session.Current.ActiveProvider); // the fallback stays unpersisted
     }
@@ -634,7 +642,7 @@ public sealed class MainViewTests
 
         main.ApplyView(AppSettings.MainViewByService);
         Assert.Same(main.OpenAiTab, main.SelectedTab); // Q3: quota→service → the last provider tab
-        await fixture.Session.FlushAsync();
+        await fixture.SettleAsync();
         Assert.Empty(fixture.Store.SavedSettings); // E2: no mapping path (E19(a) included) persists
     }
 
@@ -678,7 +686,7 @@ public sealed class MainViewTests
         AssertTabs(main, main.SessionPage, main.OpenCodeTab, main.OverviewTab, main.AllAgentsTab); // E12: nothing loaded → fallback
         Assert.Same(main.SessionPage, main.SelectedTab);
         Assert.Same(main.SessionPage, main.SelectedTabItem);
-        await fixture.Session.FlushAsync();
+        await fixture.SettleAsync();
         Assert.Empty(fixture.Store.SavedSettings); // E2
         Assert.Equal("openai", fixture.Session.Current.ActiveProvider); // not rewritten
     }
@@ -694,7 +702,7 @@ public sealed class MainViewTests
         Assert.False(main.IsQuotaView);
         AssertTabs(main, main.ClaudeTab, main.OpenAiTab, main.AgyTab, main.OpenCodeTab, main.OverviewTab, main.AllAgentsTab);
         Assert.Same(main.ClaudeTab, main.SelectedTab);
-        await fixture.Session.FlushAsync();
+        await fixture.SettleAsync();
         Assert.Empty(fixture.Store.SavedSettings);
         Assert.Equal("quota-session", fixture.Session.Current.ActiveProvider); // Q1 keeps the id
     }
@@ -715,7 +723,7 @@ public sealed class MainViewTests
 
         Assert.Contains(main.WeeklyPage, main.Tabs); // the page appeared
         Assert.Same(main.SessionPage, main.SelectedTab); // E6: the selection stays put
-        await fixture.Session.FlushAsync();
+        await fixture.SettleAsync();
         Assert.Empty(fixture.Store.SavedSettings); // E2
     }
 
@@ -869,7 +877,7 @@ public sealed class MainViewTests
             Assert.False(fixture.Main.IsQuotaView); // restored through the preview path
             Assert.Same(fixture.Main.ClaudeTab, fixture.Main.SelectedTab); // the mapping back (Q3)
 
-            await fixture.Session.FlushAsync();
+            await fixture.SettleAsync();
             Assert.Empty(fixture.Store.SavedSettings); // E2: preview and Cancel write no settings
             Assert.Equal(AppSettings.MainViewByService, fixture.Session.Current.MainView);
         }
@@ -932,7 +940,11 @@ public sealed class MainViewTests
 
     // ── test helpers (the pattern of AppearanceTests / MainWindowViewModelTests) ──
 
-    /// <summary>MainWindowViewModel behind three switchable provider clients; every save is recorded.</summary>
+    /// <summary>MainWindowViewModel behind three switchable provider clients; every save is recorded.
+    /// The view model is constructed with <see cref="Context"/> installed (the Agy/wiring tests'
+    /// ConstructViewModel pattern) so the settings-changed sync it captures posts to that queue
+    /// instead of the thread pool; <see cref="SettleAsync"/> waits for the save flush and then drains
+    /// the queue, so a click's whole persist-and-sync round trip completes before the next step.</summary>
     private sealed class Fixture : IAsyncDisposable
     {
         private readonly LatestRefreshCoordinator _coordinator;
@@ -951,7 +963,17 @@ public sealed class MainViewTests
             Store = new BlockingSettingsStore(initial);
             Store.Release(); // any attempted save completes and is recorded — E2 tests assert none happen
             Session = new SettingsSession(Store, initial);
-            Main = new MainWindowViewModel(_coordinator, Session);
+            Context = new QueuedSyncContext();
+            var previous = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(Context);
+            try
+            {
+                Main = new MainWindowViewModel(_coordinator, Session);
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(previous);
+            }
         }
 
         public TestQuotaClient Claude { get; }
@@ -960,6 +982,18 @@ public sealed class MainViewTests
         public BlockingSettingsStore Store { get; }
         public SettingsSession Session { get; }
         public MainWindowViewModel Main { get; }
+
+        /// <summary>The single-threaded context the view model captured at construction (its stand-in
+        /// UI thread); every posted settings sync lands here and runs on the test thread at Drain.</summary>
+        public QueuedSyncContext Context { get; }
+
+        /// <summary>Waits for pending saves, then runs everything the view model's captured context
+        /// queued during them — the flush-plus-pump the flaky SelectingQuotaPages test needs.</summary>
+        public async Task SettleAsync()
+        {
+            await Session.FlushAsync();
+            Context.Drain();
+        }
 
         public async ValueTask DisposeAsync()
         {
@@ -1023,6 +1057,51 @@ public sealed class MainViewTests
 
         public void Unregister()
         {
+        }
+    }
+
+    /// <summary>Round 4 (handoff 1): the same private helper the Agy-composition and OpenCode-chart
+    /// wiring tests keep — queues every Post, runs nothing until the test calls <see cref="Drain"/>.
+    /// Installed around the view model's construction so it captures this context as its UI context;
+    /// restoring the test thread's own context afterwards means the test's awaits never block on it.
+    /// Send throws because the settings sync must post (F23), and a re-posting body is failed fast by
+    /// the drain guard instead of hanging the run.</summary>
+    private sealed class QueuedSyncContext : SynchronizationContext
+    {
+        private const int DrainGuard = 64;
+
+        private readonly ConcurrentQueue<(SendOrPostCallback Callback, object? State)> _queue = new();
+        private int _postCount;
+
+        /// <summary>Total Post calls received, from any thread.</summary>
+        public int PostCount => Volatile.Read(ref _postCount);
+
+        /// <summary>Callbacks queued and not yet drained.</summary>
+        public int PendingCount => _queue.Count;
+
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+            Interlocked.Increment(ref _postCount);
+            _queue.Enqueue((d, state));
+        }
+
+        public override void Send(SendOrPostCallback d, object? state) =>
+            throw new InvalidOperationException("The settings sync must Post to the captured context, never Send (F23).");
+
+        /// <summary>Runs the queued callbacks FIFO on the calling thread WITHOUT installing this
+        /// context — the drained body must not depend on Current.</summary>
+        public void Drain()
+        {
+            for (var run = 0; _queue.TryDequeue(out var item); run++)
+            {
+                if (run >= DrainGuard)
+                {
+                    throw new InvalidOperationException(
+                        "The settings sync re-posted to its own context: the queue never drains (re-post loop).");
+                }
+
+                item.Callback(item.State);
+            }
         }
     }
 }
