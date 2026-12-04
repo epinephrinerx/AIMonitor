@@ -50,6 +50,19 @@ Phase 2 of 3. Coding Owner: Claude Code (Opus 5.5).
 | E9 (A9) | Error text for placeholder subtitle and E5 heading: take the first non-blank line (split on CR/LF), trim it; empty/whitespace-only → "No data" (placeholder) or no suffix (heading). If longer than 60 characters → first 59 characters + "…" (60 in total). Examples: 60 chars → unchanged; 61 chars → 59 + "…"; "  \n  Timeout  " → "Timeout". |
 | E10 (A10) | `IsQuotaPage` exists on `ProviderTabViewModel` only; XAML binds it through `SelectedTab` (always a `ProviderTabViewModel`). All agents is not affected. |
 | E11 (A11) | `PropertyChanged(nameof(Tabs))` is raised exactly when the sequence of tab objects changes (membership or order, compared by reference); never at construction; never for a repeated `ApplyView` with the same view and the same pages. |
+## Coding Owner decisions after review (2026-12-04; Reviewer1 Fable 5.2, Reviewer2 opencode gemini-4-hydrogen high)
+
+| Id | Decision |
+|---|---|
+| E12 (R1-F1) | Replaces E1 and the E3 rule. Q5/Q7 input `Configured` = the tab has received at least one snapshot (new `ProviderTabViewModel.HasSnapshot`, set in `UpdateFromSnapshot`) **and** (`!ShowSetupCard \|\| HasError`). A disabled service (never refreshed) and every service before its first refresh are skipped. A page is in `Tabs` iff at least one of its sections holds a real (non-placeholder) meter; placeholders never keep a page alive. `SessionPage` is still always included when no page qualifies. Placeholder sections (Q6) appear on the pages that are present. |
+| E13 | A quota page with no sections shows one line "No quota data yet" (secondary text brush, same margin as `OverviewEmptyMessage`) instead of a blank area. |
+| E14 (R1-F4) | A null write to `SelectedTabItem` is ignored only while `Tabs` is being replaced; at any other time it behaves as before the change (clears the selection item). |
+| E15 (R1-F5) | Section heading (logo + text) must not run past the card row: the text takes the remaining width and trims with an ellipsis (`TextTrimming="CharacterEllipsis"`, one line). Service-view headings render pixel-identically. |
+| E16 (R2) | `ServiceLogoView` subscribes to `ThemeManager.Instance.ThemeChanged` and calls `InvalidateVisual()` (same pattern as `MeterBar`, D17), unsubscribing on unload. |
+| E17 (R1-F3) | Remove `QuotaPages.HasAny`. |
+| E18 (R-026 reopened) | Gauge title inside the arc (all sizes): when the title is wider than the free width inside the arc at that size, it is trimmed with "…" to fit (no wrapping, no font change). Titles that already fit render pixel-identically, so existing renders do not change except where a title used to overlap the arc. |
+| — (R1-F2) | Accepted: quota pages may rebuild several times per refresh; correctness is unaffected. |
+
 ## Out of scope
 
 Widget (R-025 already has quota pages), tray, ESP32 (R-029), charts or totals across services, refresh/fetch logic,
