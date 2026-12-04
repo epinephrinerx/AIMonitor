@@ -5,13 +5,16 @@ using AIMonitor.Infrastructure.Windows;
 namespace AIMonitor.Infrastructure.Tests.Windows;
 
 /// <summary>
-/// R-030 S3, G5, G6, G9, G15: Packaged startup registration through an injected IStartupTaskHandle.
+/// R-030 S3, G5, G6, G9, G15, G16: Packaged startup registration through an injected IStartupTaskHandle.
 /// Expected values come from Docs/SPEC_R030.md only.
 /// </summary>
 public sealed class PackagedStartupRegistrarTests
 {
     private const string BlockedMessage =
         "Windows blocked start-up for AIMonitor. Turn it on in Settings › Apps › Startup.";
+
+    private const string DisableFailedMessage =
+        "Windows could not turn off start-up for AIMonitor.";
 
     [Fact]
     public void StartupTaskId_MatchesManifestConstant()
@@ -106,15 +109,21 @@ public sealed class PackagedStartupRegistrarTests
     }
 
     [Fact]
-    public void Register_WhenHandleThrows_PropagatesException()
+    public void Register_WhenHandleThrows_ThrowsInvalidOperationWithBlockedMessageAndInnerException()
     {
+        var original = new COMException("WinRT failure");
         var handle = new FakeStartupTaskHandle
         {
-            RequestEnableException = new COMException("WinRT failure"),
+            RequestEnableException = original,
         };
         var registrar = new PackagedStartupRegistrar(handle);
 
-        Assert.Throws<COMException>(() => registrar.Register(@"C:\Apps\AIUsageMonitor.exe", "--tray"));
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            registrar.Register(@"C:\Apps\AIUsageMonitor.exe", "--tray"));
+
+        Assert.Equal(BlockedMessage, ex.Message);
+        Assert.Same(original, ex.InnerException);
+        Assert.Equal(1, handle.RequestEnableCalls);
     }
 
     [Fact]
@@ -125,6 +134,23 @@ public sealed class PackagedStartupRegistrarTests
 
         registrar.Unregister();
 
+        Assert.Equal(1, handle.DisableCalls);
+    }
+
+    [Fact]
+    public void Unregister_WhenHandleThrows_ThrowsInvalidOperationWithDisableMessageAndInnerException()
+    {
+        var original = new COMException("WinRT failure");
+        var handle = new FakeStartupTaskHandle
+        {
+            DisableException = original,
+        };
+        var registrar = new PackagedStartupRegistrar(handle);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => registrar.Unregister());
+
+        Assert.Equal(DisableFailedMessage, ex.Message);
+        Assert.Same(original, ex.InnerException);
         Assert.Equal(1, handle.DisableCalls);
     }
 
@@ -193,6 +219,7 @@ public sealed class PackagedStartupRegistrarTests
         public PackagedStartupState RequestEnableResult { get; set; } = PackagedStartupState.Enabled;
         public Exception? GetStateException { get; set; }
         public Exception? RequestEnableException { get; set; }
+        public Exception? DisableException { get; set; }
         public bool YieldInsideAsyncMethods { get; set; }
 
         public int RequestEnableCalls { get; private set; }
@@ -240,6 +267,10 @@ public sealed class PackagedStartupRegistrarTests
             DisableCalls++;
             LastCallOnThreadPool = Thread.CurrentThread.IsThreadPoolThread;
             LastCallSyncContext = SynchronizationContext.Current;
+            if (DisableException is not null)
+            {
+                throw DisableException;
+            }
         }
     }
 

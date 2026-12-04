@@ -12,7 +12,7 @@ using AIMonitor.TestSupport;
 namespace AIMonitor.Presentation.Wpf.Tests;
 
 /// <summary>
-/// R-030 S2, G6, G7, G9, G14: Store channel UI behavior across AboutViewModel, realized AboutDialog,
+/// R-030 S2, G6, G7, G9, G14, G18: Store channel UI behavior across AboutViewModel, realized AboutDialog,
 /// MainWindowViewModel/MainWindow update menu visibility, SettingsViewModel.SaveAsync registration failure,
 /// SettingsDialog startup tooltip, and TrayPolicy.IsStartHiddenRequested. Expected values come from Docs/SPEC_R030.md only.
 /// </summary>
@@ -199,7 +199,7 @@ public sealed class StoreChannelUiTests
         });
     }
 
-    // ---- SettingsViewModel.SaveAsync registration failure (G6) ----
+    // ---- SettingsViewModel.SaveAsync registration failure (G6, G18) ----
 
     [Fact]
     public async Task SettingsViewModel_SaveAsync_WhenRegisterThrowsInvalidOperation_KeepsOtherSettingsSaved_RevertsStartup_AndRaisesSaveFailed()
@@ -314,6 +314,58 @@ public sealed class StoreChannelUiTests
         Assert.True(store.SavedSettings[^1].StartWithWindows);
         Assert.Equal("dark", session.Current.Theme);
         Assert.Equal("dark", store.SavedSettings[^1].Theme);
+    }
+
+    [Fact]
+    public async Task SettingsViewModel_SaveAsync_WhenRegisterThrowsInvalidOperation_LeavesSavedFalse_SoCancelRestoresPreviews()
+    {
+        var initial = new AppSettings
+        {
+            Theme = "light",
+            StartWithWindows = false,
+            RefreshIntervalSeconds = 60,
+        };
+        var store = new BlockingSettingsStore(initial);
+        store.Release();
+        using var session = new SettingsSession(store, initial);
+
+        const string blockedMessage =
+            "Windows blocked start-up for AIMonitor. Turn it on in Settings › Apps › Startup.";
+        var registrar = new FailingStartupRegistrar
+        {
+            RegistrationStateResult = false,
+            RegisterException = new InvalidOperationException(blockedMessage),
+        };
+        var previewCalls = new List<AppSettings>();
+        var vm = new SettingsViewModel(session, registrar, s => previewCalls.Add(s));
+
+        var closeResults = new List<bool>();
+        vm.RequestClose += closeResults.Add;
+        var failures = new List<string>();
+        vm.SaveFailed += failures.Add;
+
+        vm.StartWithWindows = true;
+        await vm.SaveAsync();
+
+        Assert.Empty(closeResults);
+        Assert.Equal([blockedMessage], failures);
+        Assert.False(vm.StartWithWindows);
+        Assert.False(session.Current.StartWithWindows);
+
+        vm.Theme = "dark";
+        Assert.NotEmpty(previewCalls);
+        Assert.Equal("dark", previewCalls[^1].Theme);
+
+        var countBeforeCancel = previewCalls.Count;
+        vm.Cancel();
+
+        Assert.Equal([false], closeResults);
+        Assert.Equal(countBeforeCancel + 1, previewCalls.Count);
+        Assert.Equal("light", previewCalls[^1].Theme);
+        Assert.False(previewCalls[^1].StartWithWindows);
+        Assert.Equal(60, previewCalls[^1].RefreshIntervalSeconds);
+        Assert.Equal("light", session.Current.Theme);
+        Assert.False(session.Current.StartWithWindows);
     }
 
     // ---- SettingsDialog startup tooltip (G9) ----
