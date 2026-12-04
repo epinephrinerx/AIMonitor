@@ -23,7 +23,15 @@ public static class StartupSettingsReconciler
         // A portable launch must never steal an existing installed startup command.
         if (!enabled && firstLaunch && !preserveInstallerIntent && session.Current.StartWithWindows)
         {
-            registrar.Register(executablePath);
+            try
+            {
+                registrar.Register(executablePath);
+            }
+            catch (InvalidOperationException)
+            {
+                // Windows refused (for example a start-up task blocked by policy); fall through and sync with what Windows has.
+            }
+
             state = registrar.GetRegistrationState();
             if (state is null) return;
             enabled = state.Value;

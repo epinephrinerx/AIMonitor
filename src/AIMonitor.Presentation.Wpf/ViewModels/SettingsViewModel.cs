@@ -466,8 +466,6 @@ public sealed class SettingsViewModel : ViewModelBase
                 EspDisplayPort = SelectedDisplayPort.Value
             }).ConfigureAwait(true);
 
-            _saved = true;
-
             // Update Windows startup entry only on Save (PAR-024, PAR-027)
             try
             {
@@ -494,6 +492,9 @@ public sealed class SettingsViewModel : ViewModelBase
             {
                 // Non-fatal if startup registration fails (e.g. registry restricted)
             }
+
+            // A failed start-up registration is not a finished save: Cancel still restores the live previews.
+            _saved = startupFailure is null;
 
             if (startupFailure is not null)
             {

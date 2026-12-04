@@ -99,7 +99,7 @@ public sealed class StartupSettingsReconcilerTests
     }
 
     [Fact]
-    public async Task FreshDefaultRegistrationFailure_DoesNotOverwriteSettings()
+    public async Task FreshDefaultRegistrationFailure_SyncsSettingsWithWindows()
     {
         var initial = new AppSettings();
         var store = new BlockingSettingsStore(initial);
@@ -107,10 +107,10 @@ public sealed class StartupSettingsReconcilerTests
         using var session = new SettingsSession(store, initial);
         var registrar = new Registrar(false) { FailRegister = true };
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => StartupSettingsReconciler.ReconcileAsync(session, registrar, @"C:\fixtures\AIUsageMonitor.exe", firstLaunch: true));
+        // R-030 G21: a refused registration no longer aborts start-up; the setting follows what Windows has.
+        await StartupSettingsReconciler.ReconcileAsync(session, registrar, @"C:\fixtures\AIUsageMonitor.exe", firstLaunch: true);
 
-        Assert.True(session.Current.StartWithWindows);
-        Assert.Empty(store.SavedSettings);
+        Assert.False(session.Current.StartWithWindows);
     }
 
     [Fact]

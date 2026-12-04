@@ -76,17 +76,23 @@ public sealed class PackagedStartupRegistrar : IStartupRegistrar
 
     public void Unregister()
     {
+        PackagedStartupState state;
         try
         {
-            Run(() =>
+            state = Run(async () =>
             {
                 _task.Disable();
-                return Task.FromResult(0);
+                return await _task.GetStateAsync().ConfigureAwait(false);
             });
         }
         catch (Exception ex)
         {
-            throw new InvalidOperationException("Windows would not turn off start-up for AIMonitor. Turn it off in Settings › Apps › Startup.", ex);
+            throw new InvalidOperationException("Windows could not turn off start-up for AIMonitor.", ex);
+        }
+
+        if (IsEnabled(state))
+        {
+            throw new InvalidOperationException("Start-up for AIMonitor is set by your organisation and cannot be turned off here.");
         }
     }
 
