@@ -35,6 +35,21 @@ Phase 2 of 3. Coding Owner: Claude Code (Opus 5.5).
 | Q8 | `MainWindow.xaml` | Section heading: when `MeterSection.ProviderId` is not empty, a `ServiceLogoView` (16×16, 6 px right margin) precedes the heading text. Everything in `ProviderContentScrollViewer` except `GaugeRow` is collapsed when `SelectedTab.IsQuotaPage` is true. The gauge/bar card itself is unchanged (phase 1 style and size apply). |
 | Q9 | ScreenEvidence | New renders `dashboard-quota-session-{theme}`, `dashboard-quota-weekly-{theme}`, `dashboard-quota-session-bar-{theme}`; every existing render stays pixel-identical (restore any view/selection state the tool changes). |
 
+## Coding Owner decisions after Inspector A (2026-12-04; Inspector temporarily opencode kimi-k3.1-pro while Codex is rate-limited)
+
+| Id | Decision |
+|---|---|
+| E1 (A1) | Q5/Q7 input `Configured` = `!tab.ShowSetupCard \|\| tab.HasError`. So a service that failed (error, no meters) gets the Q6 placeholder; a service never set up and without error is skipped. |
+| E2 (A2) | Selection changes made by `ApplyView` (Q3 mapping, Q7 fallback) and at startup are **not** persisted: they set the selection without saving `ActiveProvider`. Only a user's tab click persists (as today). Preview therefore never writes settings; Cancel restores the entry `MainView` through the preview path and maps the selection back. |
+| E3 (A3) | A quota page (Session, Weekly, Other) is in `Tabs` iff `QuotaPages.Build(..., page)` returns at least one section. If none of the three has a section (e.g. nothing loaded yet), `SessionPage` is still included so the tab bar is never without a quota page. `HasAny` is replaced by this rule. |
+| E4 (A4) | Q9 pixel identity applies to every existing render except `settings-{theme}` (the dialog gains the Main window view row). |
+| E5 (A5) | A configured service with meters **and** an error: its section `Heading` = `ShortName + " — " + <error trimmed per E9>`; the meters are shown as they are (same values the service view shows). |
+| E6 (A6) | Startup in quota view with a persisted `quota-*` id whose page is not in `Tabs` → `SessionPage`; when that page appears later the selection does not move. Startup in service view with a persisted `quota-*` id → `ClaudeTab`. Startup in quota view with a persisted provider id (claude/openai/agy) → `SessionPage`. OpenCode/Overview/All agents are kept in both views. |
+| E7 (A7) | Placeholder brush = the brush the existing code gives a meter without a percentage at Normal severity (`SeverityBrush(Severity.Normal)` path), so gauge and bar agree. |
+| E8 (A8) | `Columns` = min(largest section count, 4); `UniformGrid` wraps further meters to the next row (as the existing `HasMultipleRows` margin rule handles). Extra evidence: `dashboard-quota-weekly-small-{theme}` (gauge size small). Tool DPI stays 96. |
+| E9 (A9) | Error text for placeholder subtitle and E5 heading: take the first non-blank line (split on CR/LF), trim it; empty/whitespace-only → "No data" (placeholder) or no suffix (heading). If longer than 60 characters → first 59 characters + "…" (60 in total). Examples: 60 chars → unchanged; 61 chars → 59 + "…"; "  \n  Timeout  " → "Timeout". |
+| E10 (A10) | `IsQuotaPage` exists on `ProviderTabViewModel` only; XAML binds it through `SelectedTab` (always a `ProviderTabViewModel`). All agents is not affected. |
+| E11 (A11) | `PropertyChanged(nameof(Tabs))` is raised exactly when the sequence of tab objects changes (membership or order, compared by reference); never at construction; never for a repeated `ApplyView` with the same view and the same pages. |
 ## Out of scope
 
 Widget (R-025 already has quota pages), tray, ESP32 (R-029), charts or totals across services, refresh/fetch logic,
