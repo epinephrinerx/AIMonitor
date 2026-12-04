@@ -60,7 +60,7 @@
 
 | | |
 |---|---|
-| สถานะ | ✅ ตกลงแล้ว (ผู้ใช้รับรอง 2026-12-04: "รับรอง") |
+| สถานะ | 🔨 กำลังทำ (เฟส 1 ตาม Agent Roster · spec `Docs/SPEC_R026_R028.md`) |
 | วันที่ | 2026-12-04 |
 | แตะส่วนไหน | หน้าต่างใหม่ "ESP32 display" (เปิดจากเมนู Settings) · `AppSettings` (ค่าใหม่สองค่า) · ตัวส่ง serial (`DisplayFrame`/`DisplayFeed`) เพิ่มฟิลด์มุมมองและรูปแบบ · `docs/PROTOCOL.md` และ firmware ใน `D:\Dev\ESP32\AIMonitor` (นอก repo นี้: `ui.cpp` เพิ่มมุมมองทีละ service และรูปแบบแถบ) |
 | เกี่ยวกับ | [[R-022]] (protocol v1) · [[R-027]] (มุมมอง) · [[R-028]] (รูปแบบ gauge/แถบ) · [[R-023]] (พักไว้) |
@@ -96,7 +96,7 @@
 
 | | |
 |---|---|
-| สถานะ | ✅ ตกลงแล้ว (ผู้ใช้รับรอง 2026-12-04: "รับรอง") |
+| สถานะ | 🔨 กำลังทำ (เฟส 1 ตาม Agent Roster · spec `Docs/SPEC_R026_R028.md`) |
 | วันที่ | 2026-12-04 |
 | แตะส่วนไหน | `AppSettings` + `SettingsDialog` ส่วน Appearance (ค่าใหม่หนึ่งค่า) · `MainWindow.xaml` ส่วน gauge · control ใหม่สำหรับแถบ · `WidgetWindow` / `WidgetLayout` · `LiveSettingsApplier` · ScreenEvidence และเทสต์ |
 | เกี่ยวกับ | [[R-025]] (gauge ของ widget) · [[R-026]] (ขนาด) · [[R-027]] (มุมมอง) · [[R-029]] (ใช้ความหมายเดียวกันกับจอ ESP32) |
