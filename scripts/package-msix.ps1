@@ -62,7 +62,7 @@ if ($Version -match '^\d+\.\d+\.\d+$') { $PackageVersion = "$Version.0" }
 elseif ($Version -match '^\d+\.\d+\.\d+\.0$') { $PackageVersion = $Version; $Version = $Version.Substring(0, $Version.Length - 2) }
 else { throw "Version must be three numeric parts (for example 2.1.0); got '$Version'." }
 
-# -- Identity --------------------------------------------------------------------------------------─
+# -- Identity ----------
 if (-not (Test-Path -LiteralPath $IdentityPath)) { throw "Identity file not found: $IdentityPath" }
 $identity = Get-Content -Raw -LiteralPath $IdentityPath | ConvertFrom-Json
 $placeholder = '^\s*$|[<>]|PLACEHOLDER|REPLACE|TODO|YOUR[_ -]|XXXX'
@@ -74,7 +74,7 @@ foreach ($key in 'IdentityName', 'Publisher', 'PublisherDisplayName') {
 }
 if ($identity.Publisher -notmatch '^CN=') { throw "store-identity.json: 'Publisher' must start with CN=." }
 
-# -- Inputs ----------------------------------------------------------------------------------------─
+# -- Inputs ----------
 $exe = Join-Path $PublishDir 'AIUsageMonitor.exe'
 if (-not (Test-Path -LiteralPath $exe)) { throw "Published exe not found: $exe (run build_installer.ps1 first)." }
 $template = Join-Path $MsixSource 'AppxManifest.template.xml'
