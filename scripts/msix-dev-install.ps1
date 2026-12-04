@@ -9,7 +9,7 @@
     A stage that already went through makepri/makeappx also works.
 
 .PARAMETER Remove
-    Remove the package named in installer\msix\store-identity.json.
+    Remove the development-mode package named in installer\msix\store-identity.json (never a Store install).
 .PARAMETER StageDir
     Defaults to artifacts\msix\stage.
 #>
@@ -28,8 +28,11 @@ if (-not $StageDir) { $StageDir = Join-Path $Root 'artifacts\msix\stage' }
 if ($Remove) {
     $identity = Get-Content -Raw -LiteralPath (Join-Path $Root 'installer\msix\store-identity.json') | ConvertFrom-Json
     if ([string]::IsNullOrWhiteSpace($identity.IdentityName)) { throw 'store-identity.json has no IdentityName.' }
-    Get-AppxPackage -Name $identity.IdentityName | Remove-AppxPackage
-    Write-Host "Removed package $($identity.IdentityName) (if it was installed)." -ForegroundColor Green
+    # Only the loose-file development registration; a copy installed from the Store is never touched.
+    $dev = @(Get-AppxPackage -Name $identity.IdentityName | Where-Object { $_.IsDevelopmentMode })
+    if ($dev.Count -eq 0) { Write-Host "No development-mode package $($identity.IdentityName) is registered; nothing removed." -ForegroundColor Yellow; return }
+    $dev | Remove-AppxPackage
+    Write-Host "Removed development package $($identity.IdentityName)." -ForegroundColor Green
     return
 }
 

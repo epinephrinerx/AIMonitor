@@ -66,11 +66,13 @@ else { throw "Version must be three numeric parts (for example 2.1.0); got '$Ver
 # -- Identity ----------
 if (-not (Test-Path -LiteralPath $IdentityPath)) { throw "Identity file not found: $IdentityPath" }
 $identity = Get-Content -Raw -LiteralPath $IdentityPath | ConvertFrom-Json
-$placeholder = '^\s*$|[<>]|PLACEHOLDER|REPLACE|TODO|YOUR[_ -]|XXXX'
 foreach ($key in 'IdentityName', 'Publisher', 'PublisherDisplayName') {
     $value = if ($identity.PSObject.Properties[$key]) { [string]$identity.$key } else { '' }
-    if ($value -match $placeholder) {
-        throw "store-identity.json: '$key' is empty or still a placeholder. Copy the three values from Partner Center (Product identity)."
+    if ($value -cmatch 'PLACEHOLDER') {
+        throw "store-identity.json: '$key' is still a placeholder. Copy the three values from Partner Center (Product identity)."
+    }
+    if ([string]::IsNullOrWhiteSpace($value)) {
+        throw "store-identity.json: '$key' is missing or empty. Copy the three values from Partner Center (Product identity)."
     }
 }
 if ($identity.Publisher -notmatch '^CN=') { throw "store-identity.json: 'Publisher' must start with CN=." }
@@ -108,6 +110,25 @@ if ($guardStage) {
     }
 }
 elseif (Test-ReparsePoint $StageDir) { throw 'Stage folder must not be a junction or symbolic link.' }
+
+# The stage is deleted and rebuilt: never let it overlap the inputs, the outputs or the repository root.
+function Test-Within([string]$inner, [string]$outer) {
+    $o = $outer.TrimEnd('\') + '\'
+    ($inner.TrimEnd('\') + '\').StartsWith($o, [StringComparison]::OrdinalIgnoreCase)
+}
+foreach ($other in @(@('-PublishDir', $PublishDir), @('-OutputDir', $OutputDir))) {
+    if ((Test-Within $StageDir $other[1]) -or (Test-Within $other[1] $StageDir)) {
+        throw "Stage folder overlaps $($other[0]) ($($other[1])); choose a separate -StageDir."
+    }
+}
+if (Test-Within $Root $StageDir) { throw 'Stage folder must not be or contain the repository root.' }
+
+# Only an empty folder or one this script created (marker file) is cleaned.
+if ((Test-Path -LiteralPath $StageDir) -and
+    (Get-ChildItem -LiteralPath $StageDir -Force | Select-Object -First 1) -and
+    -not (Test-Path -LiteralPath $marker)) {
+    throw "Stage folder is not empty and was not created by package-msix.ps1: $StageDir"
+}
 if (Test-Path -LiteralPath $StageDir) { Remove-Item -LiteralPath $StageDir -Recurse -Force }
 New-Item -ItemType Directory -Path $StageDir | Out-Null
 Set-Content -LiteralPath $marker -Value 'Created by scripts/package-msix.ps1' -Encoding ascii
@@ -140,7 +161,11 @@ else {
     # Windows SDK: KitsRoot10 from the registry, newest bin\<version>\x64; PATH as a fallback.
     $makeappx = $null
     $kitsKey = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows Kits\Installed Roots'
-    $kitsRoot = if (Test-Path -LiteralPath $kitsKey) { (Get-ItemProperty -LiteralPath $kitsKey).KitsRoot10 }
+    $kitsRoot = $null
+    if (Test-Path -LiteralPath $kitsKey) {
+        $kitsProps = Get-ItemProperty -LiteralPath $kitsKey
+        if ($kitsProps.PSObject.Properties['KitsRoot10']) { $kitsRoot = $kitsProps.KitsRoot10 }
+    }
     if ($kitsRoot -and (Test-Path -LiteralPath (Join-Path $kitsRoot 'bin'))) {
         $hit = Get-ChildItem -LiteralPath (Join-Path $kitsRoot 'bin') -Directory |
             Where-Object { $_.Name -match '^\d+\.\d+\.\d+\.\d+$' -and (Test-Path -LiteralPath (Join-Path $_.FullName 'x64\makeappx.exe')) } |
@@ -156,6 +181,8 @@ if (-not $makeappx) { throw 'makeappx.exe not found. Install the Windows SDK (Wi
 $makepri = if ($MakePriPath) { (Get-Command $MakePriPath -ErrorAction Stop).Source } else { Join-Path (Split-Path -Parent $makeappx) 'makepri.exe' }
 if (-not (Test-Path -LiteralPath $makepri)) { throw 'makepri.exe not found beside makeappx.exe. Pass -MakePriPath.' }
 
+# The marker must not be listed in resources.pri or packed; it is written back after packing.
+Remove-Item -LiteralPath $marker -Force
 # resources.pri: the Store and the shell read tile and logo resources from it.
 $priConfig = Join-Path ([IO.Path]::GetTempPath()) "aimonitor-priconfig-$([guid]::NewGuid().ToString('N')).xml"
 try {
@@ -167,7 +194,6 @@ try {
 finally {
     Remove-Item -LiteralPath $priConfig -Force -ErrorAction SilentlyContinue
 }
-Remove-Item -LiteralPath $marker -Force
 
 # Only the two output files are replaced; the output folder is never cleaned.
 if (-not (Test-Path -LiteralPath $OutputDir)) { New-Item -ItemType Directory -Path $OutputDir | Out-Null }
@@ -185,5 +211,6 @@ try {
 finally {
     $zip.Dispose()
 }
+Set-Content -LiteralPath $marker -Value 'Created by scripts/package-msix.ps1' -Encoding ascii   # lets the next run clean this stage
 Write-Host "  Package: $msix" -ForegroundColor Green
 Write-Host "  Upload : $upload" -ForegroundColor Green
