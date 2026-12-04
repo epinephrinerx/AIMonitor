@@ -10,10 +10,12 @@ using AIMonitor.TestSupport;
 namespace AIMonitor.Presentation.Wpf.Tests;
 
 /// <summary>
-/// R-027 Q2, Q3, Q4, Q7 and decisions E2, E6, E10, E11: the main window service/quota view switch,
-/// the settings row and preview path, and the quota page tabs — written from Docs/SPEC_R027.md only
-/// (§5.6). Expected values are copied from the spec or hand-derived; the hand calculations are in
-/// the test comments. The tests compile once the phase-2 code lands.
+/// R-027 Q2, Q3, Q4, Q7 and decisions E2, E6, E10, E11, E12, E14, E19: the main window
+/// service/quota view switch, the settings row and preview path, and the quota page tabs — written
+/// from the R-027 spec and its review decisions only (§5.6; E12 replaces the E1/E3 rules, E14 the
+/// null-write behaviour, E19 answers the round-1 questions 2, 3, 4 and 6). Expected values are
+/// copied from the spec or hand-derived; the hand calculations are in the test comments.
+/// The tests compile once the phase-2 code lands.
 /// </summary>
 [Collection("Wpf")]
 public sealed class MainViewTests
@@ -53,11 +55,18 @@ public sealed class MainViewTests
     }
 
     [Fact]
-    public async Task ApplyView_QuotaWithoutAnyData_KeepsOnlySessionPagePerE3()
+    public async Task ApplyView_QuotaWithoutAnyData_KeepsOnlySessionPagePerE12()
     {
-        // E3: nothing loaded yet → no page has a section → SessionPage is still included so the tab
-        // bar is never without a quota page; Q3: the tail [OpenCode, Overview, All agents] follows.
+        // E12 replaces E3: every tab is before its first refresh (HasSnapshot false) → Configured
+        // false → skipped, so no page holds a real meter and no page qualifies — SessionPage still
+        // stays so the tab bar is never without a quota page; Q3: the tail [OpenCode, Overview, All
+        // agents] follows. Skipped services get no placeholder either (this was the E1 gap E12
+        // closes), so even the fallback page has no sections (E13 renders the "No quota data yet" line).
         await using var fixture = new Fixture(new AppSettings());
+
+        Assert.False(fixture.Main.ClaudeTab.HasSnapshot);
+        Assert.False(fixture.Main.OpenAiTab.HasSnapshot);
+        Assert.False(fixture.Main.AgyTab.HasSnapshot);
 
         fixture.Main.ApplyView(AppSettings.MainViewByQuota);
 
@@ -69,13 +78,15 @@ public sealed class MainViewTests
             fixture.Main.OverviewTab,
             fixture.Main.AllAgentsTab);
         Assert.Same(fixture.Main.SessionPage, fixture.Main.SelectedTab); // Q3: a provider tab was selected → SessionPage
+        Assert.Empty(fixture.Main.SessionPage.MeterSections);
     }
 
     [Fact]
     public async Task ApplyView_QuotaWithAllServicesNotSetUp_TabsAreSessionThenTheTail()
     {
-        // E3/E1 hand: every service is refreshed as never set up without error → Configured false →
-        // skipped → all three pages Build empty → only the SessionPage fallback is in Tabs.
+        // E12 hand: every service receives a snapshot but is never set up and has no error →
+        // HasSnapshot && (!ShowSetupCard || HasError) is false → Configured false → skipped → all
+        // three pages Build without a section → only the SessionPage fallback is in Tabs.
         await using var fixture = new Fixture(new AppSettings());
         await fixture.Main.RefreshAsync(); // the clients default to NotSetUp
 
@@ -90,12 +101,12 @@ public sealed class MainViewTests
     }
 
     [Fact]
-    public async Task QuotaView_PagesAreIncludedOnlyWhereTheirBuildHasSections()
+    public async Task QuotaView_PagesAreIncludedOnlyWhereTheirSectionsHoldRealMeters()
     {
-        // Q3/E3: Claude = [Session, Weekly], Codex = [Session], AGY not set up → the Session page has
-        // 2 sections and the Weekly page 1, so both are in Tabs; the Other page Builds empty (Claude
-        // and Codex have meters but none of Other, AGY is skipped) → OtherPage is not in Tabs (Q3:
-        // "+ OtherPage only when it has at least one meter").
+        // Q3/E12: Claude = [Session, Weekly], Codex = [Session], AGY not set up (skipped) → the
+        // Session page holds two real-meter sections and the Weekly page one, so both are in Tabs;
+        // the Other page holds no section at all (Claude and Codex have meters but none of Other) →
+        // not in Tabs (a page joins only when one of its sections holds a real, non-placeholder meter).
         await using var fixture = new Fixture(new AppSettings());
         fixture.Claude.Handler = (_, _) => Task.FromResult(Configured("claude", SessionMeter(), WeeklyMeter()));
         fixture.OpenAi.Handler = (_, _) => Task.FromResult(Configured("openai", SessionMeter()));
@@ -116,8 +127,8 @@ public sealed class MainViewTests
     [Fact]
     public async Task QuotaView_OtherPageJoinsWhenAnOtherMeterArrives()
     {
-        // Q3/Q7: OtherPage appears when a refresh gives a configured service an Other meter; its slot
-        // is after Weekly and before OpenCode (the Q3 order).
+        // Q3/Q7/E12: OtherPage appears when a refresh gives a configured service a real Other meter;
+        // its slot is after Weekly and before OpenCode (the Q3 order).
         await using var fixture = new Fixture(new AppSettings());
         fixture.Claude.Handler = (_, _) => Task.FromResult(Configured("claude", SessionMeter()));
         await fixture.Main.RefreshAsync();
@@ -245,7 +256,7 @@ public sealed class MainViewTests
         fixture.Main.ApplyView(AppSettings.MainViewByService); // already the service view
         Assert.Equal(0, tabsEvents);
 
-        fixture.Main.ApplyView(AppSettings.MainViewByQuota); // [Session] + tail (E3): a real change
+        fixture.Main.ApplyView(AppSettings.MainViewByQuota); // [Session] + tail (E12 fallback): a real change
         Assert.Equal(1, tabsEvents);
 
         fixture.Main.ApplyView(AppSettings.MainViewByQuota); // repeated, the same pages
@@ -263,6 +274,80 @@ public sealed class MainViewTests
 
         fixture.Main.ApplyView(AppSettings.MainViewByService); // repeated
         Assert.Equal(3, tabsEvents);
+    }
+
+    // ── E14: null writes to SelectedTabItem ────────────────────────────────────────
+
+    [Fact]
+    public async Task SelectedTabItem_NullWriteOutsideTabsReplacement_ClearsExactlyAsBeforeR027()
+    {
+        // E14 revises the null-write guard: a null write is ignored ONLY while Tabs is being replaced;
+        // at any other time it behaves as before the change — the base MainWindowViewModel default
+        // branch stores null, raises PropertyChanged(SelectedTabItem), and leaves SelectedTab and the
+        // persisted settings alone. Checked in both views so the guard cannot outlive a replacement.
+        await using var fixture = new Fixture(new AppSettings());
+        var main = fixture.Main;
+        main.SelectedTabItem = main.ClaudeTab; // a user click (persists, as today)
+        await fixture.Session.FlushAsync();
+        var itemEvents = 0;
+        main.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainWindowViewModel.SelectedTabItem))
+            {
+                itemEvents++;
+            }
+        };
+
+        main.SelectedTabItem = null; // service view, no Tabs replacement in flight
+        Assert.Null(main.SelectedTabItem);
+        Assert.Same(main.ClaudeTab, main.SelectedTab); // the content tab stays (base default branch)
+        Assert.Equal(1, itemEvents); // one notification, like before the change
+
+        main.SelectedTabItem = main.ClaudeTab; // re-select so the switch maps a provider tab (Q3)
+        await fixture.Session.FlushAsync();
+        main.ApplyView(AppSettings.MainViewByQuota); // the replacement maps the selection (E12 fallback)
+        Assert.Same(main.SessionPage, main.SelectedTabItem);
+        itemEvents = 0;
+
+        main.SelectedTabItem = null; // E14: the ignore window closed with the replacement
+        Assert.Null(main.SelectedTabItem);
+        Assert.Same(main.SessionPage, main.SelectedTab);
+        Assert.Equal(1, itemEvents);
+
+        await fixture.Session.FlushAsync();
+        // Two clicks saved "claude"; the null writes and the mapping saved nothing (E2).
+        Assert.Equal(2, fixture.Store.SavedSettings.Count);
+    }
+
+    [Fact]
+    public async Task SelectedTabItem_NullWriteDuringTabsReplacement_IsIgnored()
+    {
+        // E14: while Tabs is being replaced the tab bar resets its selection — WPF drives the
+        // ListBox re-bind synchronously from PropertyChanged(Tabs), so that null write lands inside
+        // the replacement window and must be ignored; the mapped selection survives (E19(c): the
+        // item and the content tab stay in sync). The handler below writes exactly what the rebuilt
+        // tab bar writes at that moment.
+        await using var fixture = new Fixture(new AppSettings());
+        fixture.Claude.Handler = (_, _) => Task.FromResult(Configured("claude", SessionMeter()));
+        var main = fixture.Main;
+        await main.RefreshAsync();
+        main.SelectedTabItem = main.ClaudeTab; // a user click
+        var seenDuringReplacement = new List<object?>();
+        main.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainWindowViewModel.Tabs))
+            {
+                main.SelectedTabItem = null; // the rebuilt tab bar clearing its selection
+                seenDuringReplacement.Add(main.SelectedTabItem);
+            }
+        };
+
+        main.ApplyView(AppSettings.MainViewByQuota);
+
+        Assert.NotEmpty(seenDuringReplacement); // the replacement notified (E11)
+        Assert.All(seenDuringReplacement, static item => Assert.NotNull(item)); // E14: the null write was ignored
+        Assert.Same(main.SessionPage, main.SelectedTab);
+        Assert.Same(main.SessionPage, main.SelectedTabItem); // E19(c)
     }
 
     // ── Q4: the quota page tabs ──────────────────────────────────────────────────
@@ -362,8 +447,8 @@ public sealed class MainViewTests
     [Fact]
     public async Task QuotaPages_SectionsMatchTheProviderTabMetersExactly()
     {
-        // Q7: Meters = the tab's Meters, Configured = !ShowSetupCard (E1), Error = ErrorMessage →
-        // the pages hold the very MeterDisplayItem instances the service view shows.
+        // Q7/E12: Meters = the tab's Meters, Configured = HasSnapshot && (!ShowSetupCard || HasError),
+        // Error = ErrorMessage → the pages hold the very MeterDisplayItem instances the service view shows.
         // Q5 hand: Claude = [Session, Weekly, Monthly], Codex = [Session], AGY not set up →
         // Session: [Claude, Codex] each 1 meter → Columns 1 on both; Weekly: [Claude]; Other: [Claude].
         await using var fixture = new Fixture(new AppSettings());
@@ -389,7 +474,7 @@ public sealed class MainViewTests
         Assert.Equal("Claude", other.Heading);
         Assert.Same(main.ClaudeTab.Meters[2], Assert.Single(other.Meters));
 
-        // Q5/E1: the not-set-up AGY tab contributes nothing anywhere.
+        // E12: the not-set-up AGY tab (snapshot, setup card, no error) contributes nothing anywhere.
         Assert.DoesNotContain("Antigravity", session.Select(static s => s.Heading));
 
         // Q8: the service view keeps plain sections — MeterSection.ProviderId defaults to "".
@@ -439,14 +524,14 @@ public sealed class MainViewTests
         var main = fixture.Main;
         await main.RefreshAsync();
         main.ApplyView(AppSettings.MainViewByQuota);
-        Assert.Contains(main.OtherPage, main.Tabs); // E3: the page has a section
+        Assert.Contains(main.OtherPage, main.Tabs); // E12: the page holds a real meter
 
         main.SelectedTabItem = main.OtherPage; // a user click (Q4)
         await fixture.Session.FlushAsync();
         Assert.Equal("quota-other", fixture.Session.Current.ActiveProvider);
 
         fixture.Claude.Handler = (_, _) => Task.FromResult(Configured("claude", SessionMeter()));
-        await main.RefreshAsync(); // the Other section Builds empty now → the page leaves Tabs
+        await main.RefreshAsync(); // the Other page now holds no real meter → it leaves Tabs (E12)
 
         Assert.DoesNotContain(main.OtherPage, main.Tabs);
         Assert.Same(main.SessionPage, main.SelectedTab); // Q7: the fallback
@@ -456,11 +541,13 @@ public sealed class MainViewTests
     }
 
     [Fact]
-    public async Task FailedProvider_GetsPlaceholderSectionsOnEveryPage_NeverSetUpProviderIsSkipped()
+    public async Task FailedProviderOnly_PlaceholdersNeverKeepAPageAlive_SessionPageStaysAlone()
     {
-        // E1/Q7: Claude fails (error, no meters) → Configured = !ShowSetupCard || HasError = true →
-        // the Q6 placeholder on all three pages; OpenAI and AGY never set up → Configured false →
-        // skipped entirely (no "Codex"/"Antigravity" headings).
+        // E12 replaces E1/E3: Claude fails (snapshot, error, no meters) → Configured = HasSnapshot &&
+        // (!ShowSetupCard || HasError) → true → a Q6 placeholder section on every page's build; OpenAI
+        // and AGY never set up → Configured false → skipped. No page holds a REAL meter, so none
+        // qualifies — placeholders never keep a page alive, and the placeholder-only Other page does
+        // not appear — and only the SessionPage fallback is in Tabs, carrying the placeholder.
         await using var fixture = new Fixture(new AppSettings());
         fixture.Claude.Handler = (_, _) => Task.FromResult(Failed("claude", "Timeout\nretry later"));
         var main = fixture.Main;
@@ -468,15 +555,85 @@ public sealed class MainViewTests
 
         main.ApplyView(AppSettings.MainViewByQuota);
 
-        // E3: every page has at least the placeholder section → all three pages are in Tabs.
-        AssertTabs(main, main.SessionPage, main.WeeklyPage, main.OtherPage, main.OpenCodeTab, main.OverviewTab, main.AllAgentsTab);
+        AssertTabs(main, main.SessionPage, main.OpenCodeTab, main.OverviewTab, main.AllAgentsTab);
+        Assert.DoesNotContain(main.WeeklyPage, main.Tabs); // placeholder-only → absent (E12)
+        Assert.DoesNotContain(main.OtherPage, main.Tabs); // placeholder-only Other does not appear
 
         var session = Assert.Single(main.SessionPage.MeterSections);
-        Assert.Equal("Claude", session.Heading); // Q5: the placeholder section keeps the plain ShortName
+        Assert.Equal("Claude", session.Heading); // E19(b): the placeholder heading is the plain ShortName
         Assert.Equal("claude", session.ProviderId);
         var placeholder = Assert.Single(session.Meters);
         Assert.Equal("Session", placeholder.GaugeTitle); // Q6
         Assert.Equal("Timeout", placeholder.Subtitle); // E9: first non-blank line of the error
+    }
+
+    [Fact]
+    public async Task NeverRefreshedDisabledService_IsSkipped_EvenThoughItHasNoSetupCard()
+    {
+        // E12 ("a disabled service (never refreshed) ... is skipped"): OpenAI is disabled in Settings,
+        // so the refresh passes it no snapshot at all (base RefreshProvidersUseCase: disabled providers
+        // are never called) → OpenAiTab.HasSnapshot false. Its old E1 formula value would have been
+        // true (!ShowSetupCard while nothing ever arrived), which is exactly the gap E12 closes: the
+        // disabled service must not get a "Codex" placeholder section. Claude's real Session meters
+        // keep only the Session page in Tabs; AGY (not set up) is skipped too.
+        var initial = new AppSettings
+        {
+            Providers = new Dictionary<string, ProviderPreference> { ["openai"] = new(Enabled: false) },
+        };
+        await using var fixture = new Fixture(initial);
+        fixture.Claude.Handler = (_, _) => Task.FromResult(Configured("claude", SessionMeter()));
+        var main = fixture.Main;
+        await main.RefreshAsync();
+
+        Assert.False(main.OpenAiTab.HasSnapshot);
+        Assert.False(main.OpenAiTab.ShowSetupCard); // the state the old E1 formula misread as configured
+
+        main.ApplyView(AppSettings.MainViewByQuota);
+
+        AssertTabs(main, main.SessionPage, main.OpenCodeTab, main.OverviewTab, main.AllAgentsTab);
+        var session = Assert.Single(main.SessionPage.MeterSections);
+        Assert.Equal("Claude", session.Heading);
+        Assert.Equal("claude", session.ProviderId);
+    }
+
+    [Fact]
+    public async Task FailedServicePlusWeeklyOnlyService_OnlyWeeklyQualifies_AndTheSwitchSelectsItPerE19a()
+    {
+        // E12 hand: Claude failed (error, no meters → placeholder-only sections on all three pages,
+        // which never keep a page in Tabs) + Codex with one real Weekly meter → only the Weekly page
+        // holds a real meter, so SessionPage and OtherPage are NOT in Tabs (the SessionPage fallback
+        // applies only when no page qualifies). E19(a): the service→quota mapping targets SessionPage,
+        // it is absent → the first quota page in Tabs (WeeklyPage); E19(c): SelectedTabItem follows;
+        // E2: the mapping persists nothing. AGY never set up → skipped.
+        await using var fixture = new Fixture(new AppSettings { ActiveProvider = "openai" });
+        fixture.Claude.Handler = (_, _) => Task.FromResult(Failed("claude", "Timeout\nretry later"));
+        fixture.OpenAi.Handler = (_, _) => Task.FromResult(Configured("openai", WeeklyMeter()));
+        var main = fixture.Main;
+        await main.RefreshAsync();
+        Assert.Same(main.OpenAiTab, main.SelectedTab);
+
+        main.ApplyView(AppSettings.MainViewByQuota);
+
+        AssertTabs(main, main.WeeklyPage, main.OpenCodeTab, main.OverviewTab, main.AllAgentsTab);
+        Assert.DoesNotContain(main.SessionPage, main.Tabs); // placeholder-only → absent (E12)
+        Assert.DoesNotContain(main.OtherPage, main.Tabs); // placeholder-only → absent (E12)
+        Assert.Same(main.WeeklyPage, main.SelectedTab); // E19(a): SessionPage absent → first quota page in Tabs
+        Assert.Same(main.WeeklyPage, main.SelectedTabItem); // E19(c): both stay in sync
+
+        // E12: the placeholder appears on the present page, before Codex's real section (service order).
+        var weekly = main.WeeklyPage.MeterSections;
+        Assert.Equal(["Claude", "Codex"], weekly.Select(static s => s.Heading).ToList()); // E19(b): plain heading
+        var placeholder = Assert.Single(weekly[0].Meters);
+        Assert.Equal("Weekly", placeholder.GaugeTitle); // Q6 for this page
+        Assert.Equal("Timeout", placeholder.Subtitle); // Q6/E9: the error shows as the subtitle
+        Assert.Equal("--", placeholder.ValueText); // Q6
+        Assert.Same(main.OpenAiTab.Meters[0], Assert.Single(weekly[1].Meters)); // Q7: the real meter instance
+        Assert.Equal([1, 1], weekly.Select(static s => s.Columns).ToList()); // Q5/E8: largest section count 1
+
+        main.ApplyView(AppSettings.MainViewByService);
+        Assert.Same(main.OpenAiTab, main.SelectedTab); // Q3: quota→service → the last provider tab
+        await fixture.Session.FlushAsync();
+        Assert.Empty(fixture.Store.SavedSettings); // E2: no mapping path (E19(a) included) persists
     }
 
     [Fact]
@@ -516,7 +673,7 @@ public sealed class MainViewTests
         var main = fixture.Main;
 
         Assert.True(main.IsQuotaView);
-        AssertTabs(main, main.SessionPage, main.OpenCodeTab, main.OverviewTab, main.AllAgentsTab); // E3: nothing loaded
+        AssertTabs(main, main.SessionPage, main.OpenCodeTab, main.OverviewTab, main.AllAgentsTab); // E12: nothing loaded → fallback
         Assert.Same(main.SessionPage, main.SelectedTab);
         Assert.Same(main.SessionPage, main.SelectedTabItem);
         await fixture.Session.FlushAsync();
@@ -548,7 +705,7 @@ public sealed class MainViewTests
         var initial = new AppSettings { MainView = "quota", ActiveProvider = "quota-weekly" };
         await using var fixture = new Fixture(initial);
         var main = fixture.Main;
-        Assert.DoesNotContain(main.WeeklyPage, main.Tabs); // nothing loaded (E3)
+        Assert.DoesNotContain(main.WeeklyPage, main.Tabs); // nothing loaded → only the SessionPage fallback (E12)
         Assert.Same(main.SessionPage, main.SelectedTab);
 
         fixture.Claude.Handler = (_, _) => Task.FromResult(Configured("claude", SessionMeter(), WeeklyMeter()));

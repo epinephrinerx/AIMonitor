@@ -6,9 +6,13 @@ using AIMonitor.Presentation.Wpf.ViewModels;
 namespace AIMonitor.Presentation.Wpf.Tests;
 
 /// <summary>
-/// R-027 Q5/Q6 and decisions E1, E3, E5, E7, E8, E9: the pure quota-page builder
-/// <see cref="QuotaPages.Build"/>. Expected values and hand calculations come from
-/// Docs/SPEC_R027.md only; the tests compile once the phase-2 code lands (§5.6).
+/// R-027 Q5/Q6 and decisions E5, E7, E8, E9, E12 and E19(b): the pure quota-page builder
+/// <see cref="QuotaPages.Build"/>. E12 changes only what the caller passes as Configured
+/// (HasSnapshot &amp;&amp; (!ShowSetupCard || HasError)) and which pages enter Tabs (real meters only —
+/// that half is covered in MainViewTests); the builder rules here are the Q5/Q6 ones. After E17's
+/// removal the class exposes only Build, and only Build is exercised here. Expected values and hand
+/// calculations come from the R-027 spec and its review decisions only; the tests compile once the
+/// phase-2 code lands (§5.6).
 /// </summary>
 public sealed class QuotaPagesTests
 {
@@ -43,8 +47,9 @@ public sealed class QuotaPagesTests
     [Fact]
     public void Build_SkipsUnconfiguredServices_EvenWhenTheyHaveMeters()
     {
-        // Q5: a service with Configured false is skipped. E1: the never-set-up-and-without-error
-        // case arrives as Configured false, so no placeholder either.
+        // Q5: a service with Configured false is skipped. E12: the never-set-up service (setup card,
+        // no error) and the never-refreshed service (no snapshot) both reach the builder as false,
+        // so neither gets a placeholder.
         var claudeSession = Window("Session");
         var codexSession = Window("Session");
 
@@ -135,7 +140,9 @@ public sealed class QuotaPagesTests
     [Fact]
     public void Build_NoSectionRemains_ReturnsAnEmptyList()
     {
-        // Q5: returns an empty list when no section remains — the E3 signal that the page is not in Tabs.
+        // Q5: returns an empty list when no section remains. E12: such a page is not in Tabs — and a
+        // build that only produced placeholder sections keeps the page out just the same (the
+        // caller-side rule, covered in MainViewTests).
         Assert.Empty(Build(QuotaPage.Session, Svc("claude", "Claude", configured: false), Svc("openai", "OpenAI / Codex", configured: false)));
         Assert.Empty(Build(QuotaPage.Weekly, Svc("claude", "Claude", [Window("Session")]))); // meters exist, none of this page
         Assert.Empty(Build(QuotaPage.Other)); // nothing at all
@@ -144,9 +151,9 @@ public sealed class QuotaPagesTests
     [Fact]
     public void Build_EachPageHoldsItsOwnSections_AcrossTheServices()
     {
-        // E3/Q5 hand: Claude = [Session, Weekly], Codex = [Session], AGY not set up →
+        // E12/Q5 hand: Claude = [Session, Weekly], Codex = [Session], AGY not set up →
         // Session → [Claude, Codex]; Weekly → [Claude]; Other → empty (Claude/Codex have meters but
-        // none of Other; AGY is skipped), so the Other page is not in Tabs.
+        // none of Other; AGY is skipped), so the Other page holds no real meter and is not in Tabs.
         var services = new[]
         {
             Svc("claude", "Claude", [Window("Session"), Window("Weekly")]),
@@ -159,22 +166,39 @@ public sealed class QuotaPagesTests
         Assert.Empty(Build(QuotaPage.Other, services));
     }
 
-    // ── E1: the failed service gets the placeholder ────────────────────────────────
+    // ── E12: the failed service gets the placeholder ───────────────────────────────
 
     [Fact]
     public void Build_FailedServiceWithErrorAndNoMeters_GetsThePlaceholderWithErrorAsSubtitle()
     {
-        // E1: a service that failed arrives as Configured true (error, no meters) → the Q6 placeholder
-        // with the error as its subtitle; the never-set-up service (Configured false) is skipped.
+        // E12: a service that received a snapshot and failed arrives as Configured true
+        // (HasSnapshot && (!ShowSetupCard || HasError)) with no meters → the Q6 placeholder with the
+        // error as its subtitle; the never-set-up service (Configured false) is skipped.
         var sections = Build(
             QuotaPage.Session,
             Svc("agy", "Gemini / AGY", error: "Timeout contacting the gateway"),
             Svc("openai", "OpenAI / Codex", configured: false));
 
         var section = Assert.Single(sections);
-        Assert.Equal("Antigravity", section.Heading); // Q5: the placeholder section keeps the plain ShortName
+        Assert.Equal("Antigravity", section.Heading); // E19(b): the placeholder keeps the plain ShortName
         var placeholder = Assert.Single(section.Meters);
         Assert.Equal("Timeout contacting the gateway", placeholder.Subtitle);
+    }
+
+    [Fact]
+    public void Build_PlaceholderSectionHeading_IsPlainShortName_EvenWithAnErrorToTrim()
+    {
+        // E19(b): the E5 suffix applies only to sections with real meters — a placeholder section's
+        // heading is the plain ShortName and the error surfaces solely as the placeholder subtitle.
+        // Hand: 61-char error → subtitle 59 chars + "…" (E9); the heading never gains " — …".
+        var over61 = new string('E', 60) + "!";
+
+        var sections = Build(QuotaPage.Weekly, Svc("agy", "Gemini / AGY", error: over61));
+
+        var section = Assert.Single(sections);
+        Assert.Equal("Antigravity", section.Heading);
+        Assert.DoesNotContain(" — ", section.Heading);
+        Assert.Equal(new string('E', 59) + "…", Assert.Single(section.Meters).Subtitle);
     }
 
     // ── E5: a configured service with meters and an error ──────────────────────────
@@ -183,6 +207,7 @@ public sealed class QuotaPagesTests
     public void Build_MetersAndError_HeadingCarriesTheTrimmedError_MetersStayAsTheyAre()
     {
         // E5: Heading = ShortName + " — " + error trimmed per E9; the meters are shown as they are.
+        // E19(b): this suffix belongs to real-meter sections only — see the placeholder tests above.
         // Hand: "Rate limit hit\ntry later" → first non-blank line "Rate limit hit" → "Claude — Rate limit hit".
         var session = Window("Session");
 
