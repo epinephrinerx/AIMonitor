@@ -147,6 +147,10 @@ local server name (`AIUsageMonitor|<username>|<scope>`) ซึ่งเป็น
 `installer/AIMonitor2.iss` และ `build_installer.ps1` มีแล้ว; build script อ่าน VersionPrefix และส่ง
 ให้ Inno Setup โดยตรง การสร้าง package ไม่ใช่หลักฐานว่า clean install/upgrade ผ่าน
 
+ช่องทาง Microsoft Store (R-030, ADR-0004): `build_installer.ps1 -Msix` เรียก `scripts/package-msix.ps1` สร้าง `.msix`/`.msixupload`
+จาก `installer/msix/` (manifest template, `store-identity.json`, Assets) โดย exe ตัวเดียวกัน; ตัวที่มี package identity
+(`IAppChannel`) ใช้ data folder `AIUsageMonitor.Store`, `StartupTask` และไม่เช็กอัปเดตจาก GitHub
+
 ## 4. Components and ownership
 
 | Component | Responsibility | Public interface | Owner |
@@ -380,6 +384,7 @@ source อยู่เลยเท่านั้น ไม่ใช่ fallback
 | [0001-wpf-layered-mvvm-architecture](adr/0001-wpf-layered-mvvm-architecture.md) | WPF บน .NET 10 กับ layered architecture + MVVM, dependency direction Presentation → Application → Domain | Accepted |
 | [0002-settings-secrets-and-legacy-migration](adr/0002-settings-secrets-and-legacy-migration.md) | Settings เป็น JSON ใต้ LocalAppData, secret ผ่าน DPAPI `CurrentUser`, migration จาก legacy Registry แบบ one-time/read-only | Accepted |
 | [0003-packaging-and-in-place-upgrade](adr/0003-packaging-and-in-place-upgrade.md) | Packaging ด้วย Inno Setup self-contained win-x64, in-place upgrade ที่คง legacy `AppId` และป้องกัน duplicate startup/tray/poller | Accepted |
+| [0004-microsoft-store-channel](adr/0004-microsoft-store-channel.md) | เพิ่มช่องทาง Microsoft Store (MSIX full trust, exe เดียวกัน, ข้อมูลแยก, `StartupTask`, ไม่อัปเดตเอง) โดย ADR-0003 ยังใช้กับ Inno | Accepted |
 
 ## 12. Known constraints and technical debt
 

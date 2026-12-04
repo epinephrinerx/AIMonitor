@@ -12,6 +12,10 @@
         Width="1020" Height="720"
         Background="{DynamicResource AppBackgroundBrush}">
 
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    </Window.Resources>
+
     <Window.InputBindings>
         <KeyBinding Key="F5" Command="{Binding RefreshCommand}" />
         <KeyBinding Key="F1" Command="{Binding OpenAboutCommand}" />
@@ -47,7 +51,8 @@
             <MenuItem x:Name="EspDisplayMenuItem" Header="ESP32 _display…" Command="{Binding OpenEspDisplayCommand}" />
         </MenuItem>
         <MenuItem Header="_About">
-            <MenuItem Header="Check for _updates…" Command="{Binding CheckForUpdatesCommand}" />
+            <MenuItem x:Name="CheckUpdatesMenuItem" Header="Check for _updates…" Command="{Binding CheckForUpdatesCommand}"
+                      Visibility="{Binding IsUpdateCheckAvailable, Converter={StaticResource BoolToVisibility}}" />
             <MenuItem Header="_Version…" Command="{Binding ShowAboutCommand}" CommandParameter="Version" />
             <MenuItem Header="_Readme" InputGestureText="F1" Command="{Binding ShowAboutCommand}" CommandParameter="Readme" />
             <MenuItem Header="_License Agreement" Command="{Binding ShowAboutCommand}" CommandParameter="License" />

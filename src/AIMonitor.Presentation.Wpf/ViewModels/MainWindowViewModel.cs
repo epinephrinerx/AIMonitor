@@ -54,6 +54,8 @@ public sealed class MainWindowViewModel : ViewModelBase
     private bool _replacingTabs;
     private IReadOnlyList<object> _tabs;
 
+    private bool _isUpdateCheckAvailable = true;
+
     public MainWindowViewModel(
         LatestRefreshCoordinator refreshCoordinator,
         SettingsSession settingsSession,
@@ -141,7 +143,13 @@ public sealed class MainWindowViewModel : ViewModelBase
         OpenLogCommand = new RelayCommand(() => RequestOpenLog?.Invoke());
         // F1 is the Readme in 1.3.3; the About menu names each page.
         OpenAboutCommand = new RelayCommand(() => RequestOpenAbout?.Invoke(AboutPage.Readme));
-        CheckForUpdatesCommand = new RelayCommand(() => RequestCheckUpdates?.Invoke());
+        CheckForUpdatesCommand = new RelayCommand(() =>
+        {
+            if (IsUpdateCheckAvailable)
+            {
+                RequestCheckUpdates?.Invoke();
+            }
+        });
         ShowAboutCommand = new RelayCommand<string>(page =>
             RequestOpenAbout?.Invoke(Enum.TryParse<AboutPage>(page, out var parsed) ? parsed : AboutPage.Version));
 
@@ -438,6 +446,13 @@ public sealed class MainWindowViewModel : ViewModelBase
     public ICommand OpenAboutCommand { get; }
     public ICommand ShowAboutCommand { get; }
     public ICommand CheckForUpdatesCommand { get; }
+
+    /// <summary>False in the Microsoft Store copy, where the Store delivers updates: the menu item is collapsed (R-030).</summary>
+    public bool IsUpdateCheckAvailable
+    {
+        get => _isUpdateCheckAvailable;
+        set => SetProperty(ref _isUpdateCheckAvailable, value);
+    }
     public ICommand ShowConnectionsCommand { get; }
     public ICommand ShowDashboardCommand { get; }
     public ICommand ExitCommand { get; }

@@ -16,6 +16,13 @@ imports the settings of a Python 1.3.x install if there is one; nothing in the o
 The installer uses the Python 1.3.3 product identity for in-place upgrades. An experimental 2.0 installation
 made with the former separate product identity needs a separate migration check before release.
 
+### Microsoft Store
+
+AIMonitor is also published in the Microsoft Store (MSIX). The Store copy updates through the Store, keeps its own
+settings and history separate from the installer copy, and never contacts GitHub. Build it with
+`.\build_installer.ps1 -SkipInstaller -Msix` (needs the Windows SDK); the owner steps are in `Docs/STORE_SUBMISSION.md`
+and the privacy policy is `Docs/PRIVACY.md`.
+
 ## What each service can report
 
 | Service | Source | Shows |

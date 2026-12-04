@@ -23,6 +23,13 @@ public partial class AboutDialog : Window
 
     private void ShowPage(AboutViewModel viewModel, AboutPage page)
     {
+        if (!viewModel.IsUpdateCheckAvailable)
+        {
+            // R-030: the Store copy updates through Microsoft Store; keep only the status line.
+            CheckButton.Visibility = Visibility.Collapsed;
+            ReleasesButton.Visibility = Visibility.Collapsed;
+        }
+
         VersionPanel.Visibility = page == AboutPage.Version ? Visibility.Visible : Visibility.Collapsed;
         DeveloperPanel.Visibility = page == AboutPage.Developer ? Visibility.Visible : Visibility.Collapsed;
         var isDocument = page is AboutPage.Readme or AboutPage.License or AboutPage.Notices;

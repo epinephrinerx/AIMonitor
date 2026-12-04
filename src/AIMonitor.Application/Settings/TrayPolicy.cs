@@ -30,6 +30,16 @@ public static class TrayPolicy
     }
 
     /// <summary>
+    /// True when the command line asks for a hidden start (<c>--minimized</c>, <c>--tray</c>, <c>-m</c>) or Windows
+    /// launched the Store copy through its start-up task at sign-in (R-030).
+    /// </summary>
+    public static bool IsStartHiddenRequested(IReadOnlyList<string> args, bool launchedByStartupTask)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        return launchedByStartupTask || args.Any(a => a is "--minimized" or "--tray" or "-m");
+    }
+
+    /// <summary>
     /// Determines whether the application should start hidden (e.g. via <c>--minimized</c>, <c>--tray</c>, or <c>-m</c>).
     /// Starting hidden is permitted only when a system tray icon exists to restore the application.
     /// </summary>

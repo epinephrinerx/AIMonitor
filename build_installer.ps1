@@ -9,6 +9,8 @@
       3. Publish win-x64 self-contained single-file release build
       4. Optionally compile the Inno Setup installer (requires iscc.exe on PATH
          or installed at the default location)
+      5. With -Msix, stage and pack the Microsoft Store package (scripts\package-msix.ps1; needs the
+         Windows SDK's makeappx.exe and makepri.exe)
 
 .PARAMETER SkipTests
     Skip step 2 (unit tests). Not recommended for release builds.
@@ -16,16 +18,30 @@
 .PARAMETER SkipInstaller
     Skip step 4 (Inno Setup compilation). Use when iscc is not installed.
 
+.PARAMETER Msix
+    Also build installer_out\AIMonitor_<ver>_x64.msix and .msixupload for the Microsoft Store (step 5).
+    The Inno Setup step is unchanged.
+
+.PARAMETER MakeAppxPath
+    makeappx.exe for -Msix; found on PATH or under the Windows SDK when omitted.
+
+.PARAMETER MakePriPath
+    makepri.exe for -Msix; found beside makeappx when omitted.
+
 .EXAMPLE
     .\build_installer.ps1
     .\build_installer.ps1 -SkipTests
     .\build_installer.ps1 -SkipInstaller
+    .\build_installer.ps1 -SkipInstaller -Msix
 #>
 [CmdletBinding()]
 param(
     [switch]$SkipTests,
     [switch]$SkipInstaller,
-    [string]$IsccPath = ''
+    [string]$IsccPath = '',
+    [switch]$Msix,
+    [string]$MakeAppxPath = '',
+    [string]$MakePriPath = ''
 )
 
 Set-StrictMode -Version Latest
@@ -108,6 +124,19 @@ if (-not $SkipInstaller) {
             Write-Host "  Installer: $($Setup.FullName) ($setupMB MB)" -ForegroundColor Green
         }
     }
+}
+
+# ── 5. Microsoft Store package (R-030) ────────────────────────────────────────
+if ($Msix) {
+    Step "MSIX - Microsoft Store package"
+    # Stage, output and identity use the script's repository defaults (artifacts\msix\stage, installer_out).
+    $msixArgs = @{
+        PublishDir   = $PubOut
+        Version      = $Version
+    }
+    if ($MakeAppxPath) { $msixArgs.MakeAppxPath = $MakeAppxPath }
+    if ($MakePriPath) { $msixArgs.MakePriPath = $MakePriPath }
+    & (Join-Path $Root 'scripts\package-msix.ps1') @msixArgs
 }
 
 Step "Done"

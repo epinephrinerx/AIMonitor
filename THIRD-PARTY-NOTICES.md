@@ -98,6 +98,18 @@ SOFTWARE.
 
 ---
 
+## Microsoft.Windows.SDK.NET and WinRT.Runtime (C#/WinRT)
+
+**© Microsoft Corporation**
+<https://github.com/microsoft/CsWinRT>
+
+The Windows SDK .NET projection (`Microsoft.Windows.SDK.NET`) and its runtime (`WinRT.Runtime`) come with the
+`net10.0-windows10.0.19041.0` target framework and let the Microsoft Store copy use the Windows start-up task
+and package-detection APIs. They are compiled into the single-file executable and are licenced under the
+**MIT Licence** (SPDX: MIT), the same text as above with "Copyright (c) Microsoft Corporation".
+
+---
+
 ## GDI+ / Windows Graphics Device Interface
 
 The tray icon is rendered using GDI+ drawing routines available through
