@@ -62,6 +62,14 @@ These supersede the rows above where they differ.
 | G11 (A11) | `PRIVACY.md` also states: local CLI tools (`codex`, `agy`, `opencode`, `ccusage`) are started on the machine and use the user's own logins; temporary `%TEMP%\aimonitor-codex-*` folders are created and removed; the inactive Gemini client is not counted as a destination (state that only registered providers are contacted, and list them from `App.xaml.cs` registrations). |
 | G12 (A12) | Path guards: `artifacts`, `artifacts\msix`, `artifacts\msix\stage` must be inside the repo and not reparse points before `stage` is cleaned; `installer_out\` is never cleaned. `msix-dev-install.ps1 -Remove` reads `IdentityName` from `store-identity.json` and runs `Get-AppxPackage -Name <it> \| Remove-AppxPackage`. |
 
+## Coding Owner decisions after the Test Author's questions (2026-12-04)
+
+| Id | Decision |
+|---|---|
+| G13 (G8 seam) | `AIMonitor.Application.Settings.StoreProfileInitializer.InitializeAsync(ISettingsStore store, CancellationToken ct = default) : Task<bool>` — when `!store.Exists` saves `new AppSettings()` once and returns true (first launch); otherwise saves nothing and returns false. Reads no registry. App uses it in the Store channel instead of the legacy migration. |
+| G14 (G9 seam) | `TrayPolicy.IsStartHiddenRequested(IReadOnlyList<string> args, bool launchedByStartupTask) : bool` — true when any arg is `--minimized`, `--tray` or `-m`, or `launchedByStartupTask`. App passes its result to `ShouldStartHidden`. |
+| G15 | `IStartupTaskHandle` and `PackagedStartupState` live in `AIMonitor.Infrastructure.Windows`. `IsRegistered()` = `GetRegistrationState() ?? false`. Placeholder marker in an identity file = any value containing `PLACEHOLDER`; `package-msix.ps1` then exits non-zero with a message containing "placeholder". `-StageDir`/`-OutputDir` passed explicitly may be any folder; the G12 repo guards apply to the default `artifacts\msix` paths used by `build_installer.ps1`. Windows SDK tools: located from `HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows Kits\Installed Roots` `KitsRoot10` + `bin\<newest>d` (this machine: `D:\Program Files\Windows Kits\`), overridable by `-MakeAppxPath`/`-MakePriPath`. |
+
 ## Out of scope
 
 Signing, certificates, Partner Center actions, data migration between channels, MSIX for ARM64/x86, App Installer
