@@ -135,7 +135,7 @@ R-025]] (gauge ของ widget) · [[R-026]] (ขนาด) · [[R-027]] (ม�
 
 | | |
 |---|---|
-| สถานะ | 🔨 กำลังทำ (เฟส 2 ตาม Agent Roster · spec `Docs/SPEC_R027.md`) |
+| สถานะ | 🧪 รอตรวจรับ (เฟส 2 ตาม Agent Roster · spec `Docs/SPEC_R027.md` · merge `5335678` + `bec4475` + `9c6a2a6`) |
 | วันที่ | 2026-12-04 |
 | แตะส่วนไหน | `MainWindow.xaml` แถบแท็บและส่วน gauge · `MainWindowViewModel` · `AppSettings` + `SettingsDialog` (ค่าใหม่หนึ่งค่า) · ใช้ตัวเลือกหน้าต่างของ `WidgetGauges` จาก [[R-025]] · เทสต์และ ScreenEvidence |
 | เกี่ยวกับ | [[R-025]] (widget มีตัวเลือกนี้แล้ว) · [[R-028]] · [[R-029]] |
@@ -160,10 +160,14 @@ widget ทำได้แล้วใน [[R-025]] ข้อนี้จึง�
 
 **ตรวจรับเมื่อ:**
 - [ ] Settings มีตัวเลือกมุมมอง สลับแล้วหน้าหลักเปลี่ยนทันที ค่ายังอยู่หลังปิดเปิดแอป
-- [ ] แท็บ Session มี 5-hour session ของ Claude, Codex และ Antigravity รวมกัน; แท็บ Weekly มีทุกหน้าต่างรายสัปดาห์ ค่าตรงกับมุมมองตามผู้ให้บริการ
-- [ ] service ที่ไม่มีข้อมูลแสดง `--` กับเหตุผล
-- [ ] หน้าต่างหลักที่ขนาดเล็กสุดและขนาดปกติ ทั้งสองธีม ไม่มีข้อความทับ (ตรวจด้วยภาพ ScreenEvidence)
-- [ ] build, tests และ format ผ่าน
+- [x] แท็บ Session มี 5-hour session ของ Claude, Codex และ Antigravity รวมกัน; แท็บ Weekly มีทุกหน้าต่างรายสัปดาห์ ค่าตรงกับมุมมองตามผู้ให้บริการ
+- [x] service ที่ไม่มีข้อมูลแสดง `--` กับเหตุผล
+- [x] หน้าต่างหลักที่ขนาดเล็กสุดและขนาดปกติ ทั้งสองธีม ไม่มีข้อความทับ (ตรวจด้วยภาพ ScreenEvidence)
+- [x] build, tests และ format ผ่าน
+- 2026-12-04 — ทดสอบแล้ว: Release build 0 warning · tests Domain 344, Application 311 (+25), Infrastructure 1,659, WPF 1,174 (+68) ผ่านทั้งหมด · MainViewTests/QuotaViewRenderTests 5 รอบติด 42/42 · `dotnet format --verify-no-changes` ผ่าน · `pwsh scripts/verify_packages.ps1` ผ่าน · verification 10 OK · ScreenEvidence 102 ภาพ
+- เกณฑ์ข้อ 2–3 ติ๊กจากเทสต์อัตโนมัติ (`QuotaPagesTests`, `MainViewTests`: ค่าบนหน้า quota เท่ากับมุมมองตามผู้ให้บริการ, service ที่ error แสดง `--` + เหตุผล) และภาพ `dashboard-quota-session/weekly/error/empty`; ข้อ 1 (สลับแล้วเปลี่ยนทันที ค่าอยู่หลังปิดเปิดแอป) รอคุณตรวจในแอป
+- ข้อ 4: ภาพ quota ที่ขนาดปกติและ 300 px ทั้งสองธีมไม่มีข้อความทับในส่วน gauge (หัวกลุ่มยาวตัดด้วย "…") — แถบหัวหน้าต่าง (ชื่อแอปชนปุ่ม Widget) ที่ 300 px เป็นของเดิมก่อน R-027 ไม่อยู่ในข้อนี้
+- Workflow: spec → Inspector A (opencode kimi-k3.1-pro แทน Codex ที่หมดโควตา) → WO4 Sonnet 5.5 ∥ Test Author qwen3.8-flash → Reviewer1 Fable 5.2 ∥ Reviewer2 opencode gemini-4-hydrogen (แทน Codex ตามคำสั่งผู้ใช้) → คำตัดสิน E1–E20 → Inspector B (เริ่มด้วย gemini เครดิตหมดกลางทาง ต่อด้วย kimi) mutant 25/25 ถูกจับหลังเพิ่มเทสต์ E20 → Integrator Sonnet 5.5 · Test Author ได้รันเทสต์กับโค้ดจริงในรอบ 3–4 (หลังเทสต์ชุดหลักเขียนจาก spec แล้ว)
 
 ## R-026 · ย่อขนาด gauge ในหน้าหลักได้
 
@@ -490,6 +494,7 @@ permissions และ error propagation ของ OpenAI/Gemini เทียบ�
 **ความคืบหน้า:**
 - 2026-10-15 — ปรับปรุงคำแนะนำ login ใน `ProviderMeta.OpenAi.SetupHint` และ `OpenAiLiveQuotaClient.SetupHint`; ซิงก์ assertion ใน `ProviderMetaTests`; ผ่าน `dotnet build` (0 warnings/errors), `dotnet format` (สะอาด) และ `dotnet test` (1,403 passed ครบถ้วน); สรุปข้อมูลเพิ่มเติมที่พร้อมแสดงผลใน `Docs/HANDOFF_R008.md`
 - 2026-10-16 — ผู้ใช้ตรวจคำแนะนำ login ใน UI จริงแล้วผ่าน
+- 2026-12-04 — แก้แล้ว (E18b): ชื่อในวงโค้งตัดบรรทัดตามช่องว่างภายในวงโค้งของแต่ละบรรทัด ยาวเกินสองบรรทัดจึงใส่ "…" — Large: "Gemini / Models · Session" ไม่ทับแล้ว · Small ที่มีบรรทัดรองใต้ชื่อเหลือบรรทัดเดียว จึงเป็น "Gemini…" (รอคุณเลือกว่าจะคงไว้หรือซ่อนบรรทัดรอง) · ภาพ Large/Medium อื่นเหมือนเดิมทุก pixel
 
 ## R-025 · widget แสดงผลแบบจอ ESP32
 
