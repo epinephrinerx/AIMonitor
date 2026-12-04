@@ -444,6 +444,7 @@ public sealed class EspDisplayWindowTests
                 viewModel.RequestOpenEspDisplay += () => requests++;
 
                 Click(Assert.IsType<MenuItem>(window.FindName("EspDisplayMenuItem")));
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
 
                 Assert.Equal(1, requests);
             }
