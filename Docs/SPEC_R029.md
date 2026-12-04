@@ -20,20 +20,28 @@ it confirms after its Inspector A):
   feed sends a newly published frame on its next step and resends the latest every 30 s.
 - `App.xaml.cs` builds the feed and sink (line ~191) and reconfigures the feed on settings change (~305).
 - Settings: `EspDisplayEnabled`, `EspDisplayPort`; group `EspDisplayGroup` in `SettingsDialog.xaml`; main menu `_Settings`.
-- The feed's reader ignores unknown reply lines (check; the `style N` line must not count as an error).
+- `DisplayFeed` only reads replies while probing (`ping` → up to `MaxProbeLines` lines until `pong aimonitor-cyd 1`, other lines skipped); frames are written without reading. The board may print `ok`, `style N`, `rotation N` or `hello aimonitor-cyd 1` at any time.
 
 ## Changes
 
 | Id | Where | Requirement |
 |---|---|---|
-| P1 | `AppSettings` | `EspDisplayView` default `"quota"` (consts `EspDisplayViewQuota = "quota"`, `EspDisplayViewService = "service"`); `EspDisplayStyle` default `"gauge"` (consts `EspDisplayStyleGauge = "gauge"`, `EspDisplayStyleBar = "bar"`). `Normalize()` keeps only those exact values, else the default. Separate from `MainView`/`MeterStyle`. |
-| P2 | `DisplayFrame.Build(readings, now, utcOffset, view, style)` | Writes `"style"` and `"view"` right after `"tz"`, values normalised like P1 (unknown → defaults). Old 3-argument overload removed or forwards the defaults. Line-length trimming unchanged (the two fields count toward the limit). |
+| P1 | `AppSettings` | `EspDisplayView` and `EspDisplayStyle`, both default `""` = **not chosen yet** (consts `EspDisplayViewQuota = "quota"`, `EspDisplayViewService = "service"`, `EspDisplayStyleGauge = "gauge"`, `EspDisplayStyleBar = "bar"`). `Normalize()` keeps only those exact values, anything else (wrong case, null, unknown) → `""`. Separate from `MainView`/`MeterStyle`. |
+| P2 | `DisplayFrame.Build(readings, now, utcOffset, view, style)` | After `"tz"` writes `"style"` then `"view"`, each **only when** its value is one of the exact P1 values; when `""`/unknown the field is **omitted** (never `null`) so the board keeps what it remembers (firmware contract). The 3-argument overload forwards `""`, `""` (frame byte-identical to today). Line-length trimming unchanged (present fields count toward the limit). |
 | P3 | `DisplayReadingsSink` | Takes `Func<(string View, string Style)>` (current settings); keeps the last readings; new `Republish()` publishes the last readings again with the current view/style (no-op before the first readings). Frame built at send time reads the current values. |
 | P4 | `App.xaml.cs` | Pass the settings accessor to the sink; on settings change, when `EspDisplayView` or `EspDisplayStyle` differ from the last applied pair, call `Republish()` so the board gets a frame on the feed's next step (well under 2 s) without waiting for a refresh. |
-| P5 | new `EspDisplayWindow` (+ `EspDisplayViewModel`) | Menu `Settings › ESP32 display…` (after `_Settings…`). Modal, owner = main window. Two groups: "View" — radio buttons "By quota type (Session / Weekly / Other) · default" (`quota`) and "By service (one page per service)" (`service`); "Style" — "Gauge · default" (`gauge`) and "Bar" (`bar`). Note line under View: "By service needs ESP32 firmware with view support; older firmware keeps showing quota pages." Note under Style: "Needs ESP32 firmware with bar support." Buttons OK / Cancel / Apply: Apply and OK save through `SettingsSession` (only these two fields change); Cancel closes without saving (values applied by an earlier Apply stay). When `EspDisplayEnabled` is false a line at the top says "The ESP32 display is off — switch it on in Settings." (the window still works). Both themes; min size so nothing overlaps at 100% and 150% scale. |
+| P5 | new `EspDisplayWindow` (+ `EspDisplayViewModel`) | Menu `Settings › ESP32 display…` (after `_Settings…`). Modal, owner = main window. Two groups: "View" — radio buttons "Keep the board's choice" (`""`, selected while not chosen), "By quota type (Session / Weekly / Other)" (`quota`) and "By service (one page per service)" (`service`); "Style" — "Keep the board's choice" (`""`), "Gauge" (`gauge`) and "Bar" (`bar`). Note line under View: "By service needs ESP32 firmware with view support; older firmware keeps showing quota pages." Note under Style: "Needs ESP32 firmware with bar support." Buttons OK / Cancel / Apply: Apply and OK save through `SettingsSession` (only these two fields change); Cancel closes without saving (values applied by an earlier Apply stay). When `EspDisplayEnabled` is false a line at the top says "The ESP32 display is off — switch it on in Settings." (the window still works). Both themes; min size so nothing overlaps at 100% and 150% scale. |
 | P6 | `SettingsDialog.xaml` ESP32 group | Add a link-style button "View and style…" that opens the same window (owner = settings dialog). |
 | P7 | ScreenEvidence | New renders `esp-display-{theme}` (enabled, service + bar selected) and `esp-display-off-{theme}`. Every other existing render unchanged except `settings-{theme}` (new button). |
 | P8 | Docs | `docs/` of this repo: add the two fields to the desktop-side protocol notes if such a file exists (do not copy the firmware spec); README/CHANGELOG line if the repo keeps one for features. |
+
+## Contract update from the firmware session (2026-12-04, its PHASE2.md §6 after its Inspector A round 1; not final)
+
+- Omitted field = board keeps its stored value; any other value incl. `null` = gauge (view: quota). So the PC omits a field
+  the user has never chosen (P1 `""`, P2 omit) and never sends `null`.
+- Replies are not one-per-frame: after `ok` the board may print `style N`; it prints `rotation N` on rotate and
+  `hello aimonitor-cyd 1` on boot. The probe must skip every unknown line.
+- `view` is not yet specified by the firmware (its R-004, phase 3); sending it is harmless (ignored).
 
 ## Out of scope
 
@@ -42,12 +50,12 @@ Firmware and its `docs/PROTOCOL.md`; board theme light/dark; preview of the boar
 
 ## Tests the phase must have (Test Author, from this spec only)
 
-P1 normalisation (defaults, exact match, wrong case, null/missing) · P2 exact JSON for each of the 4 combinations, field
-order (`v, now, tz, style, view, p`), unknown inputs → defaults, trimming still under `MaxLineLength` with the new fields ·
+P1 normalisation (default `""`, exact match, wrong case, null/missing) · P2 exact JSON for each combination incl. omitted fields (9 = 3×3), field
+order (`v, now, tz, style, view, p`), unknown inputs → omitted, never `null`, 3-argument overload byte-identical to today, trimming still under `MaxLineLength` with the new fields ·
 P3 `Republish` before/after readings, uses current values at build time · P4 a settings change of view or style causes
 exactly one republish; unrelated setting changes cause none · P5 view model load/apply/OK/Cancel semantics, only the two
 fields change, the "off" line, realized-window check of the four radio buttons and notes · P6 button opens the window ·
-the feed ignores a `style N` reply line.
+the probe skips `ok`, `style 1`, `rotation 2`, `hello aimonitor-cyd 1` before the pong.
 
 ## Verification
 
