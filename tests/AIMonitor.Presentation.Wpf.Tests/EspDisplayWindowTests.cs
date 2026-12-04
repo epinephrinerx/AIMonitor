@@ -112,6 +112,39 @@ public sealed class EspDisplayWindowTests
     }
 
     [Fact]
+    public void IsDisplayOff_UsesThePassedEnabledValueOverTheStoredSetting_WhenStoredIsDisabled()
+    {
+        // F13: stored setting disabled, Settings dialog passes true (unsaved tick) → the off line is not shown.
+        var (session, _) = CreateSession(new AppSettings { EspDisplayEnabled = false });
+
+        var vm = new EspDisplayViewModel(session, displayEnabled: true);
+
+        Assert.False(vm.IsDisplayOff);
+    }
+
+    [Fact]
+    public void IsDisplayOff_UsesThePassedEnabledValueOverTheStoredSetting_WhenStoredIsEnabled()
+    {
+        // F13: stored setting enabled, Settings dialog passes false (unsaved untick) → the off line is shown.
+        var (session, _) = CreateSession(new AppSettings { EspDisplayEnabled = true });
+
+        var vm = new EspDisplayViewModel(session, displayEnabled: false);
+
+        Assert.True(vm.IsDisplayOff);
+    }
+
+    [Fact]
+    public void IsDisplayOff_WithNoPassedValue_FallsBackToTheStoredSetting_WhenStoredIsDisabled()
+    {
+        // F13: the main menu passes nothing (null), so the stored setting (disabled) decides → off line shown.
+        var (session, _) = CreateSession(new AppSettings { EspDisplayEnabled = false });
+
+        var vm = new EspDisplayViewModel(session, displayEnabled: null);
+
+        Assert.True(vm.IsDisplayOff);
+    }
+
+    [Fact]
     public async Task Apply_SavesOnlyTheTwoChoices()
     {
         // P5: Apply writes EspDisplayView and EspDisplayStyle; every other stored field keeps its value.
@@ -452,6 +485,31 @@ public sealed class EspDisplayWindowTests
             {
                 CloseMainWindow(window, coordinator);
             }
+        });
+    }
+
+    [Fact]
+    public void SettingsDialogButton_PassesTheUnsavedEnableTick_SoTheOffNoteFollowsIt()
+    {
+        // F13: the ESP32 box is ticked in the dialog but not saved (stored setting stays disabled); the window opened
+        // from the dialog's button shows no off line (EspDisplayOffNote collapsed).
+        WpfTestHost.Run(() =>
+        {
+            var (session, _) = CreateSession(new AppSettings { EspDisplayEnabled = false, EspDisplayPort = "COM5" });
+            var viewModel = new SettingsViewModel(session, new NoStartupRegistrar(), serialPortNames: ["COM5"]);
+            var dialog = new SettingsDialog(viewModel);
+            using var offscreen = WpfTestHost.ShowOffscreen(dialog);
+            var opened = CaptureAndCloseEspDisplayWindows();
+
+            Assert.IsType<CheckBox>(dialog.FindName("EspDisplayCheckBox")).IsChecked = true;
+            Assert.False(session.Current.EspDisplayEnabled);
+
+            Click(Assert.IsType<Button>(dialog.FindName("EspDisplayViewStyleButton")));
+            dialog.Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
+
+            var espWindow = Assert.Single(opened);
+            var note = Assert.IsAssignableFrom<UIElement>(espWindow.FindName("EspDisplayOffNote"));
+            Assert.Equal(Visibility.Collapsed, note.Visibility);
         });
     }
 
