@@ -161,7 +161,7 @@ public sealed class EspDisplayWindowTests
         var vm = new EspDisplayViewModel(session);
         vm.View = "service";
 
-        vm.Cancel();
+        vm.CancelCommand.Execute(null);
 
         Assert.Empty(store.SavedSettings);
         Assert.Equal("", session.Current.EspDisplayView);
@@ -177,7 +177,7 @@ public sealed class EspDisplayWindowTests
         await vm.ApplyAsync();
         vm.Style = "bar";
 
-        vm.Cancel();
+        vm.CancelCommand.Execute(null);
 
         var saved = Assert.Single(store.SavedSettings);
         Assert.Equal("service", saved.EspDisplayView);
@@ -428,23 +428,24 @@ public sealed class EspDisplayWindowTests
     }
 
     [Fact]
-    public void MainWindowSettingsMenuItem_OpensTheWindow_OwnedByTheMainWindow()
+    public void MainWindowSettingsMenuItem_RequestsTheEspDisplayWindow()
     {
-        // P5/F6: the menu item opens the modal window with the main window as owner.
+        // P5/F6/F10: the menu item raises the view model's RequestOpenEspDisplay exactly once.
+        // The owner (main window) is checked by review, not by this test.
         WpfTestHost.Run(() =>
         {
-            var (window, coordinator, session) = CreateMainWindow();
+            var (window, coordinator, _) = CreateMainWindow();
             try
             {
                 window.Show();
                 WpfTestHost.Realize(window);
-                var opened = CaptureAndCloseEspDisplayWindows();
+                var viewModel = Assert.IsType<MainWindowViewModel>(window.DataContext);
+                var requests = 0;
+                viewModel.RequestOpenEspDisplay += () => requests++;
 
                 Click(Assert.IsType<MenuItem>(window.FindName("EspDisplayMenuItem")));
-                window.Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
 
-                var espWindow = Assert.Single(opened);
-                Assert.Same(window, espWindow.Owner);
+                Assert.Equal(1, requests);
             }
             finally
             {
