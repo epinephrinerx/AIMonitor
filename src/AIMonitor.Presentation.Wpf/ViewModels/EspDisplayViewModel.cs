@@ -16,13 +16,15 @@ public sealed class EspDisplayViewModel : ViewModelBase
     private string? _saveError;
     private bool _isSaving;
 
-    public EspDisplayViewModel(SettingsSession session)
+    /// <param name="session">The session the choice is saved into.</param>
+    /// <param name="displayEnabled">Whether sending is on, when that differs from the saved setting (the Settings dialog's unsaved checkbox); null reads the session.</param>
+    public EspDisplayViewModel(SettingsSession session, bool? displayEnabled = null)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
         var current = session.Current;
         _view = AppSettings.NormalizeEspDisplayView(current.EspDisplayView);
         _style = AppSettings.NormalizeEspDisplayStyle(current.EspDisplayStyle);
-        IsDisplayOff = !current.EspDisplayEnabled;
+        IsDisplayOff = !(displayEnabled ?? current.EspDisplayEnabled);
 
         ApplyCommand = new RelayCommand(async () => await ApplyAsync(), () => !IsSaving);
         OkCommand = new RelayCommand(async () => await OkAsync(), () => !IsSaving);

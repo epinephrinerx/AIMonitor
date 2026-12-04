@@ -58,7 +58,7 @@ public partial class SettingsDialog : Window
             return;
         }
 
-        new EspDisplayWindow(new EspDisplayViewModel(vm.Session)) { Owner = this }.ShowDialog();
+        new EspDisplayWindow(new EspDisplayViewModel(vm.Session, vm.EspDisplayEnabled)) { Owner = this }.ShowDialog();
     }
 
     private void OnSaveFailed(string message)

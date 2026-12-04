@@ -52,6 +52,7 @@ public partial class App : System.Windows.Application
     private SerialPortDisplayPort? _displayPort;
     private DisplayFeed? _displayFeed;
     private DisplayReadingsSink? _displaySink;
+    private AppSettings? _lastSettings;
 
     public ProviderConnectionStore? ConnectionStore => _connectionStore;
 
@@ -191,6 +192,7 @@ public partial class App : System.Windows.Application
         _displayPort = new SerialPortDisplayPort();
         _displayFeed = new DisplayFeed(_displayPort, SystemClock.Instance);
         _displayFeed.Configure(_settingsSession.Current.EspDisplayEnabled, _settingsSession.Current.EspDisplayPort);
+        _lastSettings = _settingsSession.Current;
         _displayFeed.Start();
         _displaySink = new DisplayReadingsSink(
             _displayFeed,
@@ -312,8 +314,23 @@ public partial class App : System.Windows.Application
         {
             // R-029: the sink compares with what it already sends and republishes only on a real change.
             _displaySink?.ApplyChoice(settings.EspDisplayView, settings.EspDisplayStyle);
-            _liveSettingsApplier?.Apply(settings);
+
+            // F12: an ESP-only save (the ESP32 window) must not re-run the live apply, which would revert the Settings
+            // dialog's unsaved preview. AppSettings holds dictionaries (compared by reference), so compare by content.
+            var previous = _lastSettings;
+            _lastSettings = settings;
+            if (previous is null || !SameExceptEspChoice(previous, settings))
+            {
+                _liveSettingsApplier?.Apply(settings);
+            }
         });
+    }
+
+    private static bool SameExceptEspChoice(AppSettings a, AppSettings b)
+    {
+        static string Key(AppSettings s) => System.Text.Json.JsonSerializer.Serialize(
+            s with { EspDisplayView = "", EspDisplayStyle = "" });
+        return Key(a) == Key(b);
     }
 
     public void SwitchToDashboardMode()
