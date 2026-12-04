@@ -43,6 +43,18 @@ it confirms after its Inspector A):
   `hello aimonitor-cyd 1` on boot. The probe must skip every unknown line.
 - `view` is not yet specified by the firmware (its R-004, phase 3); sending it is harmless (ignored).
 
+## Coding Owner decisions after Inspector A (2026-12-04; Inspector opencode gemini-4-hydrogen high, standing in for Codex)
+
+| Id | Decision |
+|---|---|
+| F1 (A1, A4) | Replaces P3/P4 wiring. `DisplayReadingsSink(DisplayFeed feed, Func<DateTimeOffset, TimeSpan>? utcOffset = null, string? view = null, string? style = null)` — the 2-argument call stays valid; the initial pair is the startup settings (App passes `Current.EspDisplayView/Style`). New `public bool ApplyChoice(string? view, string? style)`: normalises (F8), returns false and does nothing when the pair equals the stored one; otherwise stores it and, if readings were ever received, publishes the last readings again with the new pair and returns true. `UpdateReadings` builds frames with the stored pair. `UpdateReadings([])` counts as received readings. App calls `ApplyChoice` from its settings-changed handler on every change (the sink decides). All calls run on the UI thread (App already dispatches settings changes there); the sink keeps the last readings in a field read by the frame lambda at build time. `Republish()` is not added. |
+| F2 (A2) | Six radio buttons (three per group); tests check all six. |
+| F3 (A3) | The "off" line reads `SettingsSession.Current.EspDisplayEnabled` when the window opens; collapsed when true. Apply and OK are enabled except while saving; while saving all three buttons are disabled and closing is blocked. A failed save shows "Could not save: <message>" in the window and keeps it open (same idea as `SettingsDialog`). Esc / title-bar X = Cancel; Enter = OK (`IsDefault`). |
+| F4 (A5) | `""` = "Keep the board's choice" supersedes the earlier "default quota/gauge" wording; recorded in `Requirements.md` R-029. |
+| F5 (A6) | P8 = update `README.md` (ESP32 section) and `Docs/ARCHITECTURE.md` §ESP32 desk display only. No new protocol or changelog file. |
+| F6 (A7) | Window: `SizeToContent="WidthAndHeight"`, `ResizeMode="NoResize"`, `MinWidth="380"`, `WindowStartupLocation="CenterOwner"`. Menu item `ESP32 _display…` directly after `_Settings…` (no separator). P6 button sits under the port ComboBox, before the existing note. `esp-display-off-{theme}`: both groups on "Keep the board's choice". ScreenEvidence stays 96 DPI. |
+| F7 (A8) | `DisplayFrame.Build(..., string? view, string? style)`; `null`, wrong case, padded (`"bar "`) or unknown → field omitted. Same normalisation as `AppSettings.Normalize()` (shared helper, exact ordinal match). |
+
 ## Out of scope
 
 Firmware and its `docs/PROTOCOL.md`; board theme light/dark; preview of the board screen; Wi-Fi (R-023); changing

@@ -392,6 +392,7 @@ permissions และ error propagation ของ OpenAI/Gemini เทียบ�
 - [ ] build, tests และ format ผ่าน; firmware build ผ่าน; มีเทสต์ของ JSON ที่ส่ง
 
 - 2026-12-04 — ผู้ใช้ตัดสินแบ่งงาน: "ฝั่ง Desktop ทำเฉพาะ Desktop" — firmware อยู่กับ session ของ repo `D:\Dev\ESP32\AIMonitor` (style = R-003 ของ repo นั้น เฟส 2, view = R-004 เฟส 3) repo นี้ไม่แก้โฟลเดอร์นั้น ข้อ 3 ใน "ผมเข้าใจว่า" และส่วน firmware ของเกณฑ์ข้อ 3–5 จึงตรวจเมื่อ session นั้น flash บอร์ดแล้ว · ฟิลด์ที่ตกลงกัน: `"style":"gauge"|"bar"` และ `"view":"quota"|"service"` แบบไม่บังคับ protocol ยังเป็น v1
+- 2026-12-04 — ตามสัญญาฟิลด์ของ firmware: ค่าตั้งต้นของทั้งมุมมองและรูปแบบเป็น "Keep the board's choice" (ไม่ส่งฟิลด์ บอร์ดใช้ค่าที่จำไว้) แทนคำว่า "ค่าตั้งต้น quota/gauge" ในข้อ 1 ข้างบน (คำตัดสิน F4 ใน `Docs/SPEC_R029.md`)
 
 ## R-028 · เลือกรูปแบบการแสดงผลเป็น gauge หรือแถบ ทั้งหน้าหลักและ widget
 
