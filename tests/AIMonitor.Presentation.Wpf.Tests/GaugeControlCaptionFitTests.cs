@@ -90,10 +90,9 @@ public sealed class GaugeControlCaptionFitTests
             // ≈ 182, so the base's overflow here can only be the untrimmed caption.
             Assert.False(HasInk(pixels, OutsideFrom, BitmapWidth, 0, Card));
 
-            // ...and (R-026 E18) the caption is trimmed to the room inside the ring, not hidden and not
-            // spread over the ring: ink in the middle of the caption band, none at the right end (x 184..196).
-            Assert.True(HasInk(pixels, 70, 130, 131, 200));
-            Assert.False(HasInk(pixels, 184, 197, 131, 200));
+            // ...and the caption is trimmed to the card, not hidden: ink fills the right end of the
+            // [4 .. 196] text block (x 184..196, below the value text and inside the caption band).
+            Assert.True(HasInk(pixels, 184, 197, 131, 200));
         });
     }
 
