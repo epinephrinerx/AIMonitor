@@ -64,6 +64,7 @@ it confirms after its Inspector A):
 | F11 | A submenu `MenuItem` click runs after render: tests pump the dispatcher once after `Click`. |
 | F12 (Reviewer1 #1) | Saving only `EspDisplayView`/`EspDisplayStyle` must not re-run the live appearance apply: `App.OnSettingsChanged` calls `_liveSettingsApplier.Apply` only when some other setting changed compared with the previous settings (`ApplyChoice` is still called every time). Otherwise Apply in the ESP32 window, opened from Settings, reverts the dialog's unsaved preview. |
 | F13 (Reviewer1 #2) | `EspDisplayViewModel(SettingsSession session, bool? displayEnabled = null)`: when opened from the Settings dialog it passes the dialog's current (unsaved) `EspDisplayEnabled`; `IsDisplayOff = !(displayEnabled ?? session.Current.EspDisplayEnabled)`. The main-menu path passes nothing. Supersedes the source named in F3 for that entry point. |
+| F14 (Inspector B, M12b) | `ApplyChoice` before any readings stores the pair, publishes nothing and returns true when the pair changed; the next `UpdateReadings` uses it. |
 
 ## Out of scope
 
