@@ -100,7 +100,7 @@ R-027]] (มุมมอง) · [[R-028]] (รูปแบบ gauge/แถบ) �
 | สถานะ | 🧪 รอตรวจรับ (เฟส 1 ตาม Agent Roster · spec `Docs/SPEC_R026_R028.md` · merge `d247702`) |
 | วันที่ | 2026-12-04 |
 | แตะส่วนไหน | `AppSettings` + `SettingsDialog` ส่วน Appearance (ค่าใหม่หนึ่งค่า) · `MainWindow.xaml` ส่วน gauge · control ใหม่สำหรับแถบ · `WidgetWindow` / `WidgetLayout` · `LiveSettingsApplier` · ScreenEvidence และเทสต์ |
-| เกี่ยวกับ | [[ผลทดสอบ (2026-12-04, Release, หลัง merge `d247702`): build 0/0 · เทสต์ 344 + 286 + 1,659 + 1,106 = 3,395 ผ่าน (เทสต์ใหม่ของ Test Author 102 ข้อ) · format สะอาด · verify_packages และ verification (10) ผ่าน · ScreenEvidence 88 ภาพ: Large/Medium/Small และ Bar ทั้งสองธีมไม่มีข้อความทับ ภาพเดิม 58 จาก 60 ตรงกับก่อนแก้ทุกพิกเซล (ต่างเฉพาะ `settings-*` ที่มีกลุ่ม Appearance ใหม่) · ข้อ 1–2 ต้องให้คุณดูในแอปจริง
+| เกี่ยวกับ | [[ผลทดสอบ (2026-12-04, Release, หลัง merge `d247702`): build 0/0 · เทสต์ 344 + 286 + 1,659 + 1,106 = 3,395 ผ่าน (เพิ่มจากก่อนเฟส 104 ข้อ) · format สะอาด · verify_packages และ verification (10) ผ่าน · ScreenEvidence 88 ภาพ: Large/Medium/Small และ Bar ทั้งสองธีมไม่มีข้อความทับ ภาพเดิม 58 จาก 60 ตรงกับก่อนแก้ทุกพิกเซล (ต่างเฉพาะ `settings-*` ที่มีกลุ่ม Appearance ใหม่) · ข้อ 1–2 ต้องให้คุณดูในแอปจริง
 หมายเหตุ (คำตัดสิน D1): ขนาดเล็กลง**ไม่**ทำให้ได้ gauge ต่อแถวมากขึ้น เพราะแต่ละกลุ่มแสดงครบในแถวเดียวอยู่แล้ว สิ่งที่ได้คือความสูงที่ลดลง (Large 190 → Medium 150 → Small 110 px) — ข้อความ "ใส่ gauge ต่อแถวได้มากขึ้น" ข้างบนจึงไม่ถูก
 
 **Workflow:** ตาม Agent Roster — Coding Owner (Opus 5.5) spec · Inspector A/B (Codex GPT-6-Sol) · Writing Owner 4 (Claude Sonnet 5.5) · Test Author (opencode qwen3.8-flash) · Reviewer1 (Claude Fable 5.2 — Agent tool ไม่มี 5.1) · Reviewer2 (Codex GPT-6.1-Sol) · Integrator (Claude Sonnet 5.5)
