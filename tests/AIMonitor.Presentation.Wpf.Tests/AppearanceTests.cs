@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using AIMonitor.Application.Providers;
 using AIMonitor.Application.Settings;
+using AIMonitor.Application.Windows;
 using AIMonitor.Presentation.Wpf.Tray;
 using AIMonitor.Presentation.Wpf.ViewModels;
 using AIMonitor.TestSupport;

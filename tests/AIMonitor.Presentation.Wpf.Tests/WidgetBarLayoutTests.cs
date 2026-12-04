@@ -220,7 +220,7 @@ public sealed class WidgetBarLayoutTests
 
         vm.UpdateLayout(230.0, 89.0, Header, Line);
 
-        Assert.Equal(1, vm.Gauges.Count); // the height-based bar count; the width-based gauge path would keep 2 here
+        Assert.Single(vm.Gauges); // the height-based bar count; the width-based gauge path would keep 2 here
         Assert.True(vm.ShowDetail);
         Assert.Equal(46.0, vm.RowHeight);
         Assert.False(vm.IsTooSmall);
