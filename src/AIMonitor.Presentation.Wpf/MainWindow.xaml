@@ -372,17 +372,18 @@
                 </ItemsControl>
 
                 <!-- Supplementary details (R-011) -->
-                <local:SupplementaryDetailsView x:Name="SupplementaryDetails" DataContext="{Binding SelectedTab}" Margin="0,0,0,12">
-                    <local:SupplementaryDetailsView.Style>
-                        <Style TargetType="local:SupplementaryDetailsView">
+                <Border>
+                    <Border.Style>
+                        <Style TargetType="Border">
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsQuotaPage}" Value="True">
+                                <DataTrigger Binding="{Binding SelectedTab.IsQuotaPage}" Value="True">
                                     <Setter Property="Visibility" Value="Collapsed" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
-                    </local:SupplementaryDetailsView.Style>
-                </local:SupplementaryDetailsView>
+                    </Border.Style>
+                    <local:SupplementaryDetailsView x:Name="SupplementaryDetails" DataContext="{Binding SelectedTab}" Margin="0,0,0,12" />
+                </Border>
 
                 <!-- Stat tiles -->
                 <Border x:Name="StatsRow" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}"
