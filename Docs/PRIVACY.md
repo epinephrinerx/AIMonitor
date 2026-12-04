@@ -9,7 +9,9 @@ so every statement below can be checked.
 
 ## What the app reads on your computer
 
-Only when the matching service is switched on in AIMonitor, and only read, never changed:
+Read only, never changed. A service's own requests (next section) happen only when that service is switched on, but two
+checks run whatever the switches say: AIMonitor runs `ccusage` (agent token counts) and checks OpenCode's sign-in
+(`auth.json` or `opencode auth list`) on every refresh.
 
 - Sign-in files that the tools of those services already keep in your Windows profile: Claude Code (`~/.claude`,
   `.credentials.json`, and the transcript logs under `projects`), Codex (`~/.codex`, `auth.json`), OpenCode
@@ -19,11 +21,17 @@ Only when the matching service is switched on in AIMonitor, and only read, never
   logins. The `codex app-server` call runs under a temporary `%TEMP%\aimonitor-codex-*` folder that is created for the
   call and deleted when it ends; your real Codex login and settings are not touched.
 - Windows serial port names (to list COM ports for the optional ESP32 display).
+- Registry: on the first launch of the Inno / portable copy, the old Python version's settings key
+  (`HKCU\Software\AIUsageMonitor`) is read once to import your settings (never changed or deleted); Windows' own
+  theme setting is read to follow light or dark mode. The Inno / portable copy writes one `Run` value
+  (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`) when you turn on Start with Windows. The Store copy uses a
+  Windows start-up task instead and reads its on/off state from Windows.
 
 ## Where requests go
 
 AIMonitor makes a request only to read your own usage and quota. It uses a sign-in you already have or an Admin key you
-type into AIMonitor yourself. Only the providers registered in the app are contacted (Claude, OpenAI / Codex, AGY);
+type into AIMonitor yourself. OpenAI requests can use an Admin key saved in AIMonitor, the environment variables `OPENAI_ADMIN_KEY` or `OPENAI_API_KEY`,
+or an Admin-shaped key found in Codex's `auth.json`. Only the providers registered in the app are contacted (Claude, OpenAI / Codex, AGY);
 the app's inactive Gemini client is not used and contacts nothing.
 
 | Destination | Why | Sent |
@@ -48,6 +56,11 @@ privacy terms. For example `ccusage` may fetch public model price lists. AIMonit
   for your Windows account (`secrets.dat`); it is never written in plain text and not shown again.
 - A downloaded installer, in `%TEMP%\AIUsageMonitor-update`, only in the Inno / portable copy and only after you choose to update.
 - A usage report file only where you choose to save one (Save to Log).
+
+- If `settings.json` cannot be read, a copy of it is kept beside it as `settings.json.bak` before a fresh file is written.
+
+The Store copy writes to the real `%LOCALAPPDATA%\AIUsageMonitor.Store` (the package turns off AppData virtualization),
+so this folder stays after you uninstall; delete it yourself to remove the data.
 
 Usage figures are held in memory and shown; they are not uploaded anywhere. Uninstalling the app removes the program;
 delete the folder above to remove your settings.

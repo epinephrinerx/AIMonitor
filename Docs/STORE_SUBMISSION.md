@@ -41,8 +41,9 @@ The stage folder `artifacts\msix\stage` holds the exact files that were packed.
 With the package registered (step 3), in an elevated PowerShell:
 
 ```powershell
+$kits = (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows Kits\Installed Roots').KitsRoot10
 $full = (Get-AppxPackage -Name PenguinStudio.AIMonitor).PackageFullName
-& "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe" test -packagefullname $full -reportoutputpath "$PWD\wack.xml"
+& (Join-Path $kits 'App Certification Kit\appcert.exe') test -packagefullname $full -reportoutputpath "$PWD\wack.xml"
 ```
 
 Fix any failure before uploading. Partner Center certification is the final check.
@@ -61,13 +62,27 @@ Partner Center > AIMonitor > Start submission > Packages: upload the `.msixuploa
 - Screenshots: dashboard, widget, settings (light and dark).
 - Properties: the app reads sign-in files of other tools and starts local command-line tools; say so in the description.
 
-## 7. `runFullTrust` justification (Notes for certification)
+## 7. Restricted capabilities: justification (Notes for certification)
+
+The package declares two restricted capabilities, `runFullTrust` and `unvirtualizedResources`, and turns off file-system
+and registry write virtualization (`desktop6:FileSystemWriteVirtualization` / `RegistryWriteVirtualization` = disabled).
+
+`runFullTrust`:
 
 > AIMonitor is a desktop WPF application that must run as a full-trust process. It reads (read-only) the sign-in files
 > that the user's own AI command-line tools already keep in the user profile (for example ~/.claude and ~/.codex), starts
 > those tools (codex, agy, opencode, ccusage) to read usage figures, and writes to a user-selected USB serial (COM) port
 > for the optional ESP32 desk display. These actions are not possible inside an AppContainer. Nothing is sent to the
 > developer. The app has no telemetry, and the Store copy never contacts GitHub or updates itself. See the privacy policy.
+
+`unvirtualizedResources` (and write virtualization disabled):
+
+> AIMonitor and the command-line tools it starts (codex, agy, opencode, ccusage) must read and write the user's real
+> AppData locations, exactly as the same app does outside the Store. With virtualization on, a tool started by AIMonitor
+> would see a private copy of AppData instead of its own sign-in state. AIMonitor keeps its own settings in
+> %LOCALAPPDATA%\AIUsageMonitor.Store; they stay there after uninstall.
+
+Confirm on the dev install (step 3) that settings appear in that folder and the tools find their own sign-ins.
 
 ## 8. After approval
 
