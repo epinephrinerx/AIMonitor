@@ -78,6 +78,16 @@ These supersede the rows above where they differ.
 | G17 (Reviewer2 #1, #2) | `Docs/PRIVACY.md` must describe what the code does today, not promise more: `ccusage` and the OpenCode sign-in check run whatever the provider switches say; OpenAI requests can use a key from `OPENAI_ADMIN_KEY`, `OPENAI_API_KEY` or an Admin-shaped key in Codex's auth file as well as a key saved in AIMonitor. No behaviour change in this phase. |
 | G18 (Reviewer2 #3) | In `SettingsViewModel.SaveAsync`, when start-up registration fails the dialog stays open and is not treated as saved: `_saved` stays false (so Cancel still restores live previews) until a later Save succeeds; the settings written before the failure remain written. |
 
+## Coding Owner decisions after Reviewer1 (2026-12-04; Reviewer1 Claude Fable)
+
+| Id | Decision |
+|---|---|
+| G19 (R1 #1, #2, #12) | `package-msix.ps1`: an existing stage folder is cleaned only when it is empty or holds the `.msix-stage` marker; otherwise exit non-zero ("Stage folder is not empty and was not created by package-msix.ps1"). Refuse a `-StageDir` that equals, contains or lies inside `-PublishDir`, `-OutputDir` or the repo root. The marker is removed before `makepri` runs, so `resources.pri` never lists it. Missing `KitsRoot10` value falls through to the PATH lookup. Placeholder check = the exact, case-sensitive text `PLACEHOLDER` (G15), nothing wider. |
+| G20 (R1 #3) | Accepted: the single-file exe grows (~82 → ~101 MB) for both channels because of the Windows SDK projection. Update the pubxml size comment; add `Microsoft.Windows.SDK.NET` and `WinRT.Runtime` (C#/WinRT, MIT) to `THIRD-PARTY-NOTICES.md`. |
+| G21 (R1 #5, #11) | `StartupSettingsReconciler`: an `InvalidOperationException` from `Register` is caught and the sync step still runs, so `StartWithWindows` matches Windows after first launch. `PackagedStartupRegistrar.Unregister`: when the state after `Disable()` is still `Enabled`/`EnabledByPolicy`, throw `InvalidOperationException` "Start-up for AIMonitor is set by your organisation and cannot be turned off here." (G6 shows it). |
+| G22 (R1 #9, #10) | The Store package turns off file-system write virtualization so AIMonitor and the CLIs it starts (codex, agy, opencode, ccusage) write to the user's real AppData, same as the Inno copy: manifest `Properties` gets `desktop6:FileSystemWriteVirtualization` = `disabled` and `desktop6:RegistryWriteVirtualization` = `disabled`, namespace `desktop6` added to `IgnorableNamespaces`, capability `rescap:Capability Name="unvirtualizedResources"`. `STORE_SUBMISSION.md` gives the justification text for both restricted capabilities. Data therefore stays in `%LOCALAPPDATA%\AIUsageMonitor.Store` and survives uninstall; `PRIVACY.md` says so. To be confirmed on the dev install (owner check). |
+| G23 (R1 #6, #7, #8) | `STORE_SUBMISSION.md` finds `appcert.exe` under `KitsRoot10`. `msix-dev-install.ps1 -Remove` removes only packages with `IsDevelopmentMode` true. `PRIVACY.md` adds the registry reads (legacy settings key on Inno first launch, Windows theme key), the HKCU `Run` value (Inno), the Store start-up task state and the settings backup copy. |
+
 ## Out of scope
 
 Signing, certificates, Partner Center actions, data migration between channels, MSIX for ARM64/x86, App Installer
