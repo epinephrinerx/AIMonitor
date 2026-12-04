@@ -8,6 +8,7 @@ namespace AIMonitor.Presentation.Wpf;
 /// Conforms to PAR-027 and 1.3.3 parity:
 /// - Invokes theme callback on first apply and when theme changes thereafter.
 /// - Forwards settings to WidgetViewModel on every apply.
+/// - Forwards the meter style and gauge size to the main window on every apply (R-026, R-028).
 /// - Invokes dashboard resize callback when dimensions change (including back to (0, 0)).
 /// </summary>
 public sealed class AppearanceApplier
@@ -15,6 +16,7 @@ public sealed class AppearanceApplier
     private readonly Action<string> _applyTheme;
     private readonly WidgetViewModel? _widget;
     private readonly Action<int, int> _resizeDashboard;
+    private readonly MainWindowViewModel? _mainViewModel;
 
     private string? _lastAppliedTheme;
     private bool _hasAppliedTheme;
@@ -25,12 +27,14 @@ public sealed class AppearanceApplier
         WidgetViewModel? widget,
         Action<int, int> resizeDashboard,
         int initialWidth,
-        int initialHeight)
+        int initialHeight,
+        MainWindowViewModel? mainViewModel = null)
     {
         _applyTheme = applyTheme ?? throw new ArgumentNullException(nameof(applyTheme));
         _widget = widget;
         _resizeDashboard = resizeDashboard ?? throw new ArgumentNullException(nameof(resizeDashboard));
         _lastWindowSize = (initialWidth, initialHeight);
+        _mainViewModel = mainViewModel;
     }
 
     public void Apply(AppSettings settings)
@@ -44,6 +48,7 @@ public sealed class AppearanceApplier
             _hasAppliedTheme = true;
         }
 
+        _mainViewModel?.ApplyAppearance(settings.MeterStyle, settings.GaugeSize);
         _widget?.ApplySettings(settings);
 
         var currentSize = (settings.DashboardWidth, settings.DashboardHeight);

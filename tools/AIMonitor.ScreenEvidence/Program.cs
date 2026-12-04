@@ -67,6 +67,7 @@ internal static class Program
 
             // R-026/R-028: the Claude dashboard as a bar and at the medium and small gauge sizes. Existing renders
             // above stay as they were; the appearance goes back to gauge/large afterwards.
+            var selectedBefore = vm.SelectedTab;
             vm.SelectedTab = vm.ClaudeTab;
             foreach (var (name, style, size) in new[]
             {
@@ -82,6 +83,7 @@ internal static class Program
             }
 
             vm.ApplyAppearance(AppSettings.MeterStyleGauge, AppSettings.GaugeSizeLarge);
+            vm.SelectedTab = selectedBefore;
 
             var detailTab = vm.ProviderTabs.Single(t => t.ProviderId == "openai");
             detailTab.UpdateFromSnapshot(new ProviderSnapshot("openai", true,
@@ -226,24 +228,24 @@ internal static class Program
                 barQuotaWidget.Close();
             }
 
-            // D15: one row locked, one stale, one without a percentage, one with a 40-character caption and sub-caption.
-            var longName = "Service with a very long name 40 chars";
+            // D15/D19: the first row has a caption and sub-caption of 40 characters together (20 + 20), then one
+            // locked, one stale and one without a percentage.
             var stateTabs = new[]
             {
+                new ProviderTabViewModel("zz", "Long Service Name 20"),
                 new ProviderTabViewModel("claude", "Claude"),
                 new ProviderTabViewModel("openai", "Codex"),
                 new ProviderTabViewModel("agy", "Antigravity"),
-                new ProviderTabViewModel("zz", longName),
             };
             var reset = now + new TimeSpan(2, 5, 9);
-            stateTabs[0].UpdateFromSnapshot(new ProviderSnapshot("claude", configured: true, meters:
+            stateTabs[0].UpdateFromSnapshot(new ProviderSnapshot("zz", configured: true, meters:
+                [new Meter("session", "s", "Session Model group names 20", "5-hour window", 35.0, Severity.Normal, reset)]), now);
+            stateTabs[1].UpdateFromSnapshot(new ProviderSnapshot("claude", configured: true, meters:
                 [new Meter("session", "s", "Session", "5-hour window", 97.0, Severity.Critical, reset, lockedReason: "Limit reached")]), now);
-            stateTabs[1].UpdateFromSnapshot(new ProviderSnapshot("openai", configured: true, meters:
+            stateTabs[2].UpdateFromSnapshot(new ProviderSnapshot("openai", configured: true, meters:
                 [new Meter("session", "s", "Session", "5-hour window", 55.0, Severity.Normal, reset)]), now);
-            stateTabs[2].UpdateFromSnapshot(new ProviderSnapshot("agy", configured: true, meters:
+            stateTabs[3].UpdateFromSnapshot(new ProviderSnapshot("agy", configured: true, meters:
                 [new Meter("session", "s", "Session", "5-hour window", null, Severity.Normal, null)]), now);
-            stateTabs[3].UpdateFromSnapshot(new ProviderSnapshot("zz", configured: true, meters:
-                [new Meter("session", "s", "Session Sub-caption that is also forty chars", "5-hour window", 35.0, Severity.Normal, reset)]), now);
             foreach (var (label, width, height) in new[] { ("230x175", 230d, 175d), ("300x300", 300d, 300d) })
             {
                 var statesVm = new WidgetViewModel(stateTabs);
@@ -252,11 +254,11 @@ internal static class Program
                 var statesWidget = new WidgetWindow { DataContext = statesVm, Width = width, Height = height };
                 statesWidget.Show();
                 // The second service's refresh fails after a good one: its reading stays on screen as Stale.
-                stateTabs[1].UpdateFromSnapshot(new ProviderSnapshot("openai", configured: false, error: "Refresh failed"), now);
+                stateTabs[2].UpdateFromSnapshot(new ProviderSnapshot("openai", configured: false, error: "Refresh failed"), now);
                 statesVm.RefreshStatus(now);
                 Capture(statesWidget, $"widget-bar-states-{label}-{theme}");
                 statesWidget.Close();
-                stateTabs[1].UpdateFromSnapshot(new ProviderSnapshot("openai", configured: true, meters:
+                stateTabs[2].UpdateFromSnapshot(new ProviderSnapshot("openai", configured: true, meters:
                     [new Meter("session", "s", "Session", "5-hour window", 55.0, Severity.Normal, reset)]), now);
             }
 

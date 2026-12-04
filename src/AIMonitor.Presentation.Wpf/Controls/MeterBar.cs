@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using AIMonitor.Presentation.Wpf.Theme;
 using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
 
@@ -19,6 +20,14 @@ public sealed class MeterBar : FrameworkElement
     public static readonly DependencyProperty FillProperty =
         DependencyProperty.Register(nameof(Fill), typeof(Brush), typeof(MeterBar),
             new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public MeterBar()
+    {
+        Loaded += (_, _) => ThemeManager.Instance.ThemeChanged += OnThemeChanged;
+        Unloaded += (_, _) => ThemeManager.Instance.ThemeChanged -= OnThemeChanged;
+    }
+
+    private void OnThemeChanged() => Dispatcher.InvokeAsync(InvalidateVisual);
 
     public double Value
     {
