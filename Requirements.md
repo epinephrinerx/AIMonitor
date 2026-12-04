@@ -1,6 +1,6 @@
 # Requirements — AIMonitor 2.0
 
-บันทึกสิ่งที่ตกลงกันไว้ · อัปเดตล่าสุด 2026-11-11
+บันทึกสิ่งที่ตกลงกันไว้ · อัปเดตล่าสุด 2026-12-04
 บริบทของโปรเจกต์อยู่ที่ `AGENTS.md` และ `CLAUDE.md` — ไฟล์นี้ไม่เล่าซ้ำ
 
 | สถานะ | หมายถึง |
@@ -56,7 +56,136 @@
 - 2026-09-30 — เฟส 5A เพิ่ม Application orchestration (`RefreshProvidersUseCase`, `LatestRefreshCoordinator`) สำหรับ provider isolation, sanitized unexpected failures, cancellation/shutdown และ latest-request coalescing; independent review พบและแก้ synchronous-completion race กับ cancellation-registration retention แล้ว Application tests ผ่าน 15/15 — PAR-003/PAR-004 เป็น Verified
 - 2026-09-30 — เฟส 5B เพิ่ม versioned `AppSettings`, atomic `JsonSettingsStore`, Windows DPAPI `CurrentUser` secret store และ one-time automatic read-only migration จาก legacy Registry (รวม nested keys, provider preferences, widget intent และ geometry สูงสุด 8 layouts); ใช้ synthetic/disposable tests เท่านั้นและไม่เขียน Registry จริง — PAR-026/PAR-029 เดินหน้าเป็น In progress จนกว่าจะ wire เข้ากับ WPF composition/settings UI
 - 2026-10-01 — เฟส 5C เพิ่ม Windows System Integrations: `IStartupRegistrar`/`WindowsStartupRegistrar` (จัดการ `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` โดยยึด Windows Startup Apps เป็น source of truth ตาม PAR-024), `ISingleInstanceCoordinator`/`NamedMutexSingleInstance` (Single instance ต่อ Windows user session ด้วย Named Mutex พร้อม CurrentUserOnly Named Pipe server/client สำหรับ activate instance เดิม, รองรับ AbandonedMutexException อย่างปลอดภัยตาม PAR-023) และ `WindowPlacement`/`DisplayArea`/`WindowGeometryManager` (จดจำตำแหน่งหน้าต่างแยกตาม display topology/DPI ในรูปแบบ `d<10 hex digits>`, เก็บ 8 layouts ล่าสุด และ fit กลับเข้า visible screen ตาม PAR-021); เพิ่ม tests 29 ข้อ รวม Full test suite 891 tests ผ่าน 100% และ format verification ผ่าน — PAR-021, PAR-023, PAR-024 เป็น Verified
-- 2026-10-01 — เฟส 6 เพิ่ม Presentation Layer (WPF): `MainWindow` (Dashboard mode, tabs, min 300x220, minimize to tray), `WidgetWindow` (Frameless compact widget, drag/move, always-on-top, opacity, chevrons), `SettingsDialog` (Live theme preview, cancel revert, save commit), `TrayIconHost` (Dynamic GDI+ arc bitmap rendering with severity colors, 2s rotation, context menu), `GaugeControl` & `DailyChartControl` (Custom vector DrawingContext controls), `ThemeManager` (Windows AppsUseLightTheme registry detection, dynamic resource brushes), `App.xaml.cs` (Composition root, lifecycle, clean exit cleanup); เพิ่ม automated tests 24 ข้อ รวม Full test suite 915 tests ผ่าน 100% (0 fail), build 0 errors / 0 warnings, และ `dotnet format` สะอาด — PAR-014, PAR-018, PAR-019, PAR-020, PAR-022, PAR-025, PAR-026, PAR-027, PAR-028 เป็น Verified
+- 2026-10-01 — เฟส 6 เพิ่ม Presentation Layer (WPF): `MainWindow` (Dashboard mode, tabs, min 300x220, minimize to tray), `WidgetWindow` (Frameless compact widget, drag/move, always-on-top, opacity, chevrons), `SettingsDialog` (Live theme preview, cancel revert, save commit), `TrayIconHost` (Dynamic GDI+ arc bitmap rendering with severity colors, 2s rotation, context menu), `GaugeControl` & `DailyChartControl` (Custom vector DrawingContext controls), `ThemeManager` (Windows AppsUseLightTheme registry detection, dynamic resource brushes), `App.xaml.cs` (Composition root, lifecycle, clean exit cleanup); เพิ่ม automated tests 24 ข้อ รวม Full test suite 915 tests ผ่าน 100% (0 fail), build 0 errors / 0 warnings, และ `dotnet format` สะอาด — PAR-014, PAR-018, PAR-019, PAR-020, PAR-022, PA## R-029 · หน้าจอเลือกมุมมองและรูปแบบสำหรับจอ ESP32
+
+| | |
+|---|---|
+| สถานะ | ✅ ตกลงแล้ว (ผู้ใช้รับรอง 2026-12-04: "รับรอง") |
+| วันที่ | 2026-12-04 |
+| แตะส่วนไหน | หน้าต่างใหม่ "ESP32 display" (เปิดจากเมนู Settings) · `AppSettings` (ค่าใหม่สองค่า) · ตัวส่ง serial (`DisplayFrame`/`DisplayFeed`) เพิ่มฟิลด์มุมมองและรูปแบบ · `docs/PROTOCOL.md` และ firmware ใน `D:\Dev\ESP32\AIMonitor` (นอก repo นี้: `ui.cpp` เพิ่มมุมมองทีละ service และรูปแบบแถบ) |
+| เกี่ยวกับ | [[R-022]] (protocol v1) · [[R-027]] (มุมมอง) · [[R-028]] (รูปแบบ gauge/แถบ) · [[R-023]] (พักไว้) |
+
+**คุณระบุ:**
+> 029 - ให้มีหน้าจอสำหรับเลือกมุมมองต่างๆ และ theme สำหรับส่งไป esp32 ครับ
+
+**ผมเข้าใจว่า:**
+1. เพิ่มหน้าต่าง "ESP32 display" (Settings › ESP32 display…) มีสองตัวเลือก มีผลกับจอทันทีที่กด Apply/OK:
+   - มุมมอง: ทีละชนิดโควตา (แบบที่บอร์ดแสดงตอนนี้ ค่าตั้งต้น) หรือทีละ service (หนึ่งหน้าต่อ service แสดงทุกหน้าต่างโควตาของ service นั้น)
+   - รูปแบบ: gauge (แบบเดิม ค่าตั้งต้น) หรือแถบ (ความหมายเดียวกับ [[R-028]])
+   ค่าที่เลือกแยกจากของหน้าหลักและ widget เพราะจอ 320×240 มีพื้นที่ต่างกัน
+2. แอปส่งค่าที่เลือกไปกับ snapshot ทุกครั้ง เป็นฟิลด์เพิ่มใน protocol v1 (บอร์ดเดิมที่ไม่รู้จักฟิลด์นี้ยังทำงานเหมือนเดิม)
+   บันทึกฟิลด์ใหม่ใน `docs/PROTOCOL.md`
+3. แก้ firmware ให้วาดมุมมองทีละ service และรูปแบบแถบได้ ตามขนาดจอ 320×240 ทั้งแนวตั้งและแนวนอน
+   build ด้วย PlatformIO แล้วให้คุณ flash และตรวจกับบอร์ดจริง
+4. ปุ่มบนจอสัมผัสของบอร์ด (หมุนจอ, สลับธีมสว่าง/มืด, เปลี่ยนหน้า) ยังใช้ได้เหมือนเดิม
+
+**ไม่รวม:**
+- ไม่ส่ง credential หรือข้อมูลอื่นเพิ่ม (ตาม [[R-022]]) และไม่ทำ Wi-Fi ([[R-023]] ยังพักไว้)
+- ไม่ย้ายการตั้งค่าการเชื่อมต่อ (เปิด/ปิด, พอร์ต) ออกจาก Settings เดิม
+- ไม่ทำภาพจำลองหน้าจอบอร์ดในหน้าต่างนี้ และไม่ตั้งธีมสว่าง/มืดของบอร์ดจาก PC (ยังใช้ปุ่มบนบอร์ด)
+- ไม่ flash บอร์ดแทนคุณ
+
+**ตรวจรับเมื่อ:**
+- [ ] หน้าต่าง ESP32 display เลือกมุมมองและรูปแบบได้ ค่ายังอยู่หลังปิดเปิดแอป
+- [ ] กดเลือกแล้วจอบอร์ดเปลี่ยนภายใน 2 วินาทีโดยไม่ต้องรอ refresh
+- [ ] ทั้ง 4 แบบ (ชนิดโควตา/service × gauge/แถบ) บนบอร์ดจริง ทั้งแนวตั้งและแนวนอน ไม่มีข้อความทับหรือล้นจอ ค่าตรงกับแอป
+- [ ] บอร์ดที่ยังเป็น firmware เดิมยังแสดงผลได้เหมือนเดิมเมื่อได้รับ snapshot ที่มีฟิลด์ใหม่
+- [ ] build, tests และ format ผ่าน; firmware build ผ่าน; มีเทสต์ของ JSON ที่ส่ง
+
+## R-028 · เลือกรูปแบบการแสดงผลเป็น gauge หรือแถบ ทั้งหน้าหลักและ widget
+
+| | |
+|---|---|
+| สถานะ | ✅ ตกลงแล้ว (ผู้ใช้รับรอง 2026-12-04: "รับรอง") |
+| วันที่ | 2026-12-04 |
+| แตะส่วนไหน | `AppSettings` + `SettingsDialog` ส่วน Appearance (ค่าใหม่หนึ่งค่า) · `MainWindow.xaml` ส่วน gauge · control ใหม่สำหรับแถบ · `WidgetWindow` / `WidgetLayout` · `LiveSettingsApplier` · ScreenEvidence และเทสต์ |
+| เกี่ยวกับ | [[R-025]] (gauge ของ widget) · [[R-026]] (ขนาด) · [[R-027]] (มุมมอง) · [[R-029]] (ใช้ความหมายเดียวกันกับจอ ESP32) |
+
+**คุณระบุ:**
+> 028 - ปรับ theme ได้ โดยเลือกเป็น guage หรือเป็น bar ทั้งหน้าหลักและ widget
+
+**ผมเข้าใจว่า:**
+เพิ่มค่า "รูปแบบ" ใน Settings › Appearance เลือกได้ Gauge (แบบเดิม ค่าตั้งต้น) หรือ Bar หนึ่งค่ามีผลทั้งหน้าหลักและ widget ทันทีโดยไม่ต้องเปิดแอปใหม่
+- แบบ Bar: หนึ่งแถวต่อหนึ่งหน้าต่างโควตา มีชื่อ (และโลโก้ในมุมมองชนิดโควตา), แถบเปอร์เซ็นต์สีตามระดับเดิม, ตัวเลข %, คำระดับ/Locked/Stale
+  และเวลารีเซ็ต (หน้าหลักใช้ข้อความรีเซ็ตเดิม widget ใช้นับถอยหลังแบบ [[R-025]])
+- ไม่มีเปอร์เซ็นต์แสดง `--` แถบว่าง ไม่เดาค่า
+- แบบ Bar ใช้พื้นที่สูงน้อยกว่า widget จึงแสดงได้หลายแถวกว่าในขนาดเดียวกัน ถ้าไม่พอให้แบ่งหน้าแบบเดิม ไม่ให้ตัวหนังสือทับกัน
+- ธีมสว่าง/มืดเดิมยังแยกเป็นอีกค่าหนึ่ง ใช้ได้กับทั้งสองรูปแบบ
+
+**ไม่รวม:**
+- ไม่เปลี่ยนกราฟ ตาราง และ stat tile ในหน้าหลัก และไม่เปลี่ยน tray
+- ไม่ทำรูปแบบอื่นนอกจาก gauge และ bar
+- จอ ESP32 อยู่ใน [[R-029]]
+
+**ตรวจรับเมื่อ:**
+- [ ] Settings › Appearance เลือก Gauge/Bar แล้วหน้าหลักและ widget เปลี่ยนทันที ค่ายังอยู่หลังปิดเปิดแอป
+- [ ] แบบ Bar แสดงค่า สีระดับ คำระดับ และเวลารีเซ็ตตรงกับแบบ Gauge ของหน้าต่างเดียวกัน
+- [ ] ใช้ได้กับทั้งมุมมองทีละ service และทีละชนิดโควตา ([[R-025]], [[R-027]])
+- [ ] widget ทุกขนาด (150×96 ถึง 300×300) ทั้งสองธีม ไม่มีข้อความทับหรือล้นกรอบ (ตรวจด้วยภาพ ScreenEvidence)
+- [ ] build, tests และ format ผ่าน
+
+## R-027 · มุมมองตามผู้ให้บริการหรือตามประเภทโควตาในหน้าหลัก
+
+| | |
+|---|---|
+| สถานะ | ✅ ตกลงแล้ว (ผู้ใช้รับรอง 2026-12-04: "รับรอง") |
+| วันที่ | 2026-12-04 |
+| แตะส่วนไหน | `MainWindow.xaml` แถบแท็บและส่วน gauge · `MainWindowViewModel` · `AppSettings` + `SettingsDialog` (ค่าใหม่หนึ่งค่า) · ใช้ตัวเลือกหน้าต่างของ `WidgetGauges` จาก [[R-025]] · เทสต์และ ScreenEvidence |
+| เกี่ยวกับ | [[R-025]] (widget มีตัวเลือกนี้แล้ว) · [[R-028]] · [[R-029]] |
+
+**คุณระบุ:**
+> 027 - ให้มีตัวเลือกมุมมอง โดยเป็นมุมมองตามผู้ให้บริการ (แบบเดิม) หรือมุมมองตามประเภทของ Quota เช่นหน้าจอ session ให้มีรวมกันของ 5-hour session ของ claude, codex, antigravity
+
+**ผมเข้าใจว่า:**
+widget ทำได้แล้วใน [[R-025]] ข้อนี้จึงเป็นของหน้าหลัก: เพิ่มค่า "มุมมอง" ใน Settings เลือกได้ ตามผู้ให้บริการ (แบบเดิม ค่าตั้งต้น) หรือตามประเภทโควตา
+- ตามประเภทโควตา: แท็บด้านบนเป็น Session / Weekly / Other (มีเฉพาะที่มีข้อมูล) แทนแท็บ Claude / Codex / Antigravity
+  แต่ละแท็บรวม gauge ของทุก service ที่ตั้งค่าแล้ว จัดกลุ่มตาม service พร้อมโลโก้ แสดง**ทุก**หน้าต่างของประเภทนั้น
+  (เช่น Weekly ของ Claude มีทั้ง Weekly และ Weekly Fable, Session ของ Antigravity มีทุก model group) เพราะหน้าหลักมีพื้นที่พอ
+- service ที่ไม่มีข้อมูลแสดง `--` พร้อมเหตุผลแบบ [[R-025]]
+- ส่วนอื่นของหน้าหลัก (กราฟ, ตาราง, stat tile, รายละเอียดเพิ่มเติม) เป็นข้อมูลราย service จึงไม่แสดงในมุมมองนี้
+  ผู้ใช้สลับกลับมุมมองตามผู้ให้บริการเพื่อดูได้
+- ค่านี้แยกจากค่าการจัดหน้าของ widget ใน [[R-025]]
+
+**ไม่รวม:**
+- ไม่เปลี่ยนวิธีดึงข้อมูล การ refresh และ tray
+- ไม่รวมกราฟหรือตัวเลข usage ข้าม service
+- จอ ESP32 อยู่ใน [[R-029]]
+
+**ตรวจรับเมื่อ:**
+- [ ] Settings มีตัวเลือกมุมมอง สลับแล้วหน้าหลักเปลี่ยนทันที ค่ายังอยู่หลังปิดเปิดแอป
+- [ ] แท็บ Session มี 5-hour session ของ Claude, Codex และ Antigravity รวมกัน; แท็บ Weekly มีทุกหน้าต่างรายสัปดาห์ ค่าตรงกับมุมมองตามผู้ให้บริการ
+- [ ] service ที่ไม่มีข้อมูลแสดง `--` กับเหตุผล
+- [ ] หน้าต่างหลักที่ขนาดเล็กสุดและขนาดปกติ ทั้งสองธีม ไม่มีข้อความทับ (ตรวจด้วยภาพ ScreenEvidence)
+- [ ] build, tests และ format ผ่าน
+
+## R-026 · ย่อขนาด gauge ในหน้าหลักได้
+
+| | |
+|---|---|
+| สถานะ | ✅ ตกลงแล้ว (ผู้ใช้รับรอง 2026-12-04: "รับรอง") |
+| วันที่ | 2026-12-04 |
+| แตะส่วนไหน | `MainWindow.xaml` ส่วน gauge (ตอนนี้สูงคงที่ 190) · `GaugeControl` · `AppSettings` + `SettingsDialog` ส่วน Appearance (ค่าใหม่หนึ่งค่า) · ScreenEvidence และเทสต์ |
+| เกี่ยวกับ | [[R-027]] · [[R-028]] |
+
+**คุณระบุ:**
+> 026 - ให้มีการปรับย่อขนาดของ guage ได้ครับ เนื่องจากหน้าจอย่อได้จำกัด
+
+**ผมเข้าใจว่า:**
+gauge ในหน้าหลักสูงคงที่ 190 px ทำให้หน้าต่างที่เล็กลงต้องเลื่อนดู จึงเพิ่มค่า "ขนาด gauge" ใน Settings › Appearance
+เลือกได้ Large (190 แบบเดิม ค่าตั้งต้น) / Medium / Small มีผลทันที
+- ขนาดเล็กลงทำให้ใส่ gauge ต่อแถวได้มากขึ้นและการ์ดเตี้ยลง ตัวเลข ชื่อ คำระดับ และเวลารีเซ็ตย่อตามสัดส่วนแต่ยังอ่านได้
+- ถ้าเลือกรูปแบบ Bar ([[R-028]]) ค่านี้ใช้กับความสูงของแถบด้วย
+
+**ไม่รวม:**
+- widget ไม่เกี่ยว เพราะ gauge ของ widget ย่อตามขนาดหน้าต่างอยู่แล้ว
+- ไม่เปลี่ยนขนาดต่ำสุดของหน้าต่างหลัก (300×220) ขนาดตัวอักษรของส่วนอื่น และกราฟ
+
+**ตรวจรับเมื่อ:**
+- [ ] Settings › Appearance เลือก Large/Medium/Small แล้ว gauge ในหน้าหลักเปลี่ยนขนาดทันที ค่ายังอยู่หลังปิดเปิดแอป
+- [ ] ที่ Small หน้าต่างหลักแสดง gauge ของแต่ละแท็บได้ครบในความสูงที่น้อยกว่า Large ชัดเจน
+- [ ] ทุกขนาด ทั้งสองธีม ไม่มีข้อความทับหรือล้นการ์ด (ตรวจด้วยภาพ ScreenEvidence)
+- [ ] build, tests และ format ผ่าน
+R-025, PAR-026, PAR-027, PAR-028 เป็น Verified
 - 2026-10-01 — เฟส 7 เพิ่ม Reports, Export, Version Check, Documents: `UsageReportGenerator` (build from snapshots, ไม่ fetch ใหม่, รองรับ Markdown/CSV/HTML), `GitHubVersionChecker` (read-only /releases/latest + /tags fallback, semantic version), `UsageLogDialog`/`UsageLogViewModel` (preview+save CSV/MD/HTML, print via PrintDialog), `AboutDialog`/`AboutViewModel` (developer info, async GitHub check, GPL-3.0, README); wire ปุ่ม Usage Log และ About ใน MainWindow และ tray menu; เพิ่ม tests 24 ข้อ รวม Full test suite 939 tests ผ่าน 100% — PAR-030, PAR-031, PAR-033, PAR-034 เป็น Verified
 - 2026-10-01 — เฟส 8 Packaging & Release Build: เพิ่ม `Directory.Build.props` version metadata (VersionPrefix=2.0.0 เป็น single source of truth สำหรับ AssemblyVersion, FileVersion, InformationalVersion, Product, Company, Copyright), เพิ่ม `<AssemblyName>AIUsageMonitor</AssemblyName>` และ `<ApplicationIcon>` ใน WPF csproj, สร้าง Publish Profile `win-x64-self-contained.pubxml` (self-contained single-file ReadyToRun), สร้าง `installer/AIMonitor2.iss` (Inno Setup 6, AppId ใหม่ distinct จาก Python 1.x, per-user, upgrade-safe), สร้าง `build_installer.ps1` (restore→test→publish→iscc pipeline), สร้าง `THIRD-PARTY-NOTICES.md` และ copy `assets/icon.ico`; แก้ smoke test ให้ตรงกับ AssemblyName ใหม่; Full test suite 939/939 ผ่าน, build 0 errors/0 warnings, format clean — PAR-035 เป็น Verified
 - 2026-10-01 — Completion of In Progress items: เชื่อมต่อ DPAPI secret store (`_secretStore`) และ provider preferences (`_currentSettings`) เข้ากับ `OpenAiLiveQuotaClient` และ `GeminiLiveQuotaClient` ใน `App.xaml.cs` (Composition Root); build/test 939/939 ผ่าน 100% — PAR-001, PAR-002 และ PAR-029 เป็น Verified
@@ -359,7 +488,7 @@ permissions และ error propagation ของ OpenAI/Gemini เทียบ�
 
 | | |
 |---|---|
-| สถานะ | 🧪 รอตรวจรับ (ผู้ใช้รับรอง 2026-11-28: "รับรอง") |
+| สถานะ | ✔️ เสร็จแล้ว (ผู้ใช้ตรวจรับ 2026-12-04 · branch `agent/claude-r025-widget-esp32` `23186fa`) |
 | วันที่ | 2026-11-28 |
 | แตะส่วนไหน | `WidgetWindow.xaml(.cs)` · `WidgetViewModel` · `WidgetLayout` · `GaugeControl` (เพิ่มส่วนแสดงผลแบบเลือกเปิด) · เมนูคลิกขวาของ widget · `SettingsDialog` ส่วน Widget + `AppSettings` (ค่าใหม่หนึ่งค่า) · โลโก้ service จาก `assets/` (`claude Icon.png`, `codex.png`, `antigravity.jpeg`) เป็น resource ของ WPF · `THIRD-PARTY-NOTICES.md` · เทสต์ของ widget และ ScreenEvidence |
 | เกี่ยวกับ | [[R-022]] (หน้าจอต้นแบบ: `D:\Dev\ESP32\AIMonitor\src\ui.cpp`) · PAR-019/PAR-020 (widget เดิม) |
@@ -395,10 +524,10 @@ permissions และ error propagation ของ OpenAI/Gemini เทียบ�
 - ไม่เปลี่ยนค่าตั้งต้นของผู้ใช้เดิม: อัปเกรดแล้ว widget ยังเป็นแบบทีละ service จนกว่าจะเลือกเอง
 
 **ตรวจรับเมื่อ:**
-- [ ] Settings › Widget มีตัวเลือกการจัดหน้า สลับแล้ว widget เปลี่ยนทันที และค่าที่เลือกยังอยู่หลังปิดเปิดแอป
-- [ ] แบบทีละชนิดโควตา: หน้า Session และ Weekly มี gauge ของทุก service ที่ตั้งค่าแล้ว เรียงเหมือนบอร์ด ไม่มีหน้าต่างเฉพาะรุ่นอย่าง Weekly Fable; ‹ › การหมุน และเมนู Show เปลี่ยนหน้าได้
-- [ ] ทั้งสองแบบ: gauge มีกรอบ โลโก้ คำระดับ นับถอยหลังที่เดินทุกวินาที และแถบเวลาที่เหลือ ค่าตรงกับหน้าต่างหลักของแอป
-- [ ] service ที่ไม่มีข้อมูลแสดง `--` กับเหตุผล ไม่มีค่าที่เดาขึ้นมา
+- [x] Settings › Widget มีตัวเลือกการจัดหน้า สลับแล้ว widget เปลี่ยนทันที และค่าที่เลือกยังอยู่หลังปิดเปิดแอป
+- [x] แบบทีละชนิดโควตา: หน้า Session และ Weekly มี gauge ของทุก service ที่ตั้งค่าแล้ว เรียงเหมือนบอร์ด ไม่มีหน้าต่างเฉพาะรุ่นอย่าง Weekly Fable; ‹ › การหมุน และเมนู Show เปลี่ยนหน้าได้
+- [x] ทั้งสองแบบ: gauge มีกรอบ โลโก้ คำระดับ นับถอยหลังที่เดินทุกวินาที และแถบเวลาที่เหลือ ค่าตรงกับหน้าต่างหลักของแอป
+- [x] service ที่ไม่มีข้อมูลแสดง `--` กับเหตุผล ไม่มีค่าที่เดาขึ้นมา
 - [x] ที่ 150×140, 230×175 และ 300×300 ทั้งธีมสว่างและมืด ไม่มีข้อความทับหรือล้นกรอบ (ตรวจด้วยภาพ ScreenEvidence)
 - [x] build, tests และ format ผ่าน; มีเทสต์ของการเลือกหน้าต่างต่อหน้า การตัดส่วนเมื่อพื้นที่ไม่พอ และรูปแบบนับถอยหลัง
 
@@ -408,13 +537,14 @@ permissions และ error propagation ของ OpenAI/Gemini เทียบ�
 
 **ความคืบหน้า:**
 - 2026-11-28 — เฟส 1 (ส่วนที่ใช้ทั้งสองแบบ) บน branch `agent/claude-r025-widget-esp32`: gauge มีกรอบ คำระดับ นับถอยหลัง และแถบเวลา; โลโก้อยู่หน้าชื่อ service ในหัว widget; บรรทัดระดับและบรรทัดรีเซ็ตใต้ gauge เดิมถูกแทนด้วยของในแต่ละ gauge; ตรวจด้วยภาพ ScreenEvidence `widget-*` (ใส่เวลารีเซ็ตให้เฉพาะภาพ widget)
-- 2026-11-28 — เฟส 2 (แบบทีละชนิดโควตา): ค่า `WidgetPages` ("service" ค่าตั้งต้น / "quota") ใน Settings › Widget mode มีผลทันทีและบันทึกได้; หน้า Session / Weekly / Other สร้างจากชุดข้อมูลเดียวกับที่ส่งให้บอร์ด (`TrayReadings`) จึงมี Stale เมื่ออ่านไม่สำเร็จ; หัว widget เป็นชื่อหน้า; ‹ ›, การหมุน และเมนู Show เปลี่ยนหน้า; หน้าที่ไม่มีบรรทัดย่อยเลยใช้บรรทัดเดียวใต้ชื่อ
+- 2- 2026-12-04 — ผู้ใช้ตรวจรับ: "024,025 โอเคแล้วครับ" (ยืนยันโดยรวม ไม่ได้รายงานผลรายข้อ)
+026-11-28 — เฟส 2 (แบบทีละชนิดโควตา): ค่า `WidgetPages` ("service" ค่าตั้งต้น / "quota") ใน Settings › Widget mode มีผลทันทีและบันทึกได้; หน้า Session / Weekly / Other สร้างจากชุดข้อมูลเดียวกับที่ส่งให้บอร์ด (`TrayReadings`) จึงมี Stale เมื่ออ่านไม่สำเร็จ; หัว widget เป็นชื่อหน้า; ‹ ›, การหมุน และเมนู Show เปลี่ยนหน้า; หน้าที่ไม่มีบรรทัดย่อยเลยใช้บรรทัดเดียวใต้ชื่อ
 
 ## R-024 · ชื่อโปรแกรมที่ผู้ใช้เห็นเป็น "AIMonitor"
 
 | | |
 |---|---|
-| สถานะ | 🧪 รอตรวจรับ (build 2.0.5 ใหม่แทนไฟล์เดิม · commit `1d5ea68`) |
+| สถานะ | ✔️ เสร็จแล้ว (ผู้ใช้ตรวจรับ 2026-12-04 · release 2.0.5 tag `v2.0.5` → `bbad6bc`) |
 | วันที่ | 2026-11-23 |
 | แตะส่วนไหน | title ของหน้าต่าง (`MainWindow`, `UsageLogDialog`, `AboutDialog`, `UpdateProgressWindow`) · tray (`TrayIconHost`, `TrayText`, balloon ใน `MainWindowViewModel`) · `AboutViewModel` · หัวรายงาน (`ReportModels`) · `Directory.Build.props` `Product` · `Description` ของ WPF csproj · `installer/AIMonitor2.iss` · `README.md` / `THIRD-PARTY-NOTICES.md` · เทสต์ที่อ้างข้อความเหล่านี้ |
 | เกี่ยวกับ | [[R-022]] (ออกแทนไฟล์ใน 2.0.5) |
@@ -437,10 +567,10 @@ tooltip/balloon ของ tray, หน้า About, หัวรายงาน 
 - ไม่แก้เอกสารประวัติเดิม (`Docs/RELEASE_2.0.x.md` รุ่นก่อน, `Docs/REVIEW_*`, spec เก่า)
 
 **ตรวจรับเมื่อ:**
-- [ ] title bar ของหน้าต่างหลัก, Usage Log, About และ Update เป็น "AIMonitor" ไม่มี "2.0" หรือ "AI Usage Monitor"
-- [ ] tray tooltip และ balloon ใช้ "AIMonitor"
-- [ ] Start menu/desktop shortcut และ Apps & features เป็น "AIMonitor"; อัปเกรดทับแล้ว shortcut ชื่อเดิมหายไป
-- [ ] ค่าตั้ง, API key ที่เก็บไว้ และการเปิดตอนเข้า Windows ยังทำงานเหมือนเดิมหลังอัปเกรด
+- [x] title bar ของหน้าต่างหลัก, Usage Log, About และ Update เป็น "AIMonitor" ไม่มี "2.0" หรือ "AI Usage Monitor"
+- [x] tray tooltip และ balloon ใช้ "AIMonitor"
+- [x] Start menu/desktop shortcut และ Apps & features เป็น "AIMonitor"; อัปเกรดทับแล้ว shortcut ชื่อเดิมหายไป
+- [x] ค่าตั้ง, API key ที่เก็บไว้ และการเปิดตอนเข้า Windows ยังทำงานเหมือนเดิมหลังอัปเกรด
 - [x] build, tests และ format ผ่าน; `grep` ไม่พบ "AI Usage Monitor" หรือ "AIMonitor 2.0" ในข้อความที่ผู้ใช้เห็นใน `src/` และ `installer/`
 
 ผลทดสอบของผม (2026-11-23, Release): build 0/0 · เทสต์ 344 + 267 + 1,659 + 988 = 3,258 ผ่าน (แก้ assertion ของข้อความ 4 จุด: About, tray tooltip, หัวรายงาน 2 ที่) · format สะอาด · verification OK · grep ใน `src/` เหลือเฉพาะ "AI Quota & Usage Monitor" ในคำอธิบาย Readme (ไม่ใช่ชื่อโปรแกรม) และใน `installer/` เหลือเฉพาะชื่อเดิมที่ใช้ลบ shortcut เก่า · exe มี Product และ FileDescription = "AIMonitor" (เพิ่ม `AssemblyTitle` เพราะ Task Manager แสดงค่านี้) ชื่อไฟล์ยังเป็น `AIUsageMonitor.exe` · ข้อ 1–4 ต้องให้คุณดูในแอปจริงหลังติดตั้งทับ
@@ -449,7 +579,8 @@ tooltip/balloon ของ tray, หน้า About, หัวรายงาน 
 
 **ความคืบหน้า:**
 - 2026-11-23 — commit `1d5ea68`; push `main`, `v2` และย้าย tag `v2.0.5` จาก `730f47b` ไป `1d5ea68` (force เฉพาะ tag ตามที่ผู้ใช้เลือก "แทนไฟล์ใน 2.0.5"); CI ของ tag และ `main` ผ่าน; แทนไฟล์ใน release 2.0.5 (`--clobber`) และเปลี่ยนชื่อ release เป็น "AIMonitor 2.0.5"; digest ตรงกับไฟล์ในเครื่อง
-- 2026-11-23 — ผู้ใช้แจ้ง "ยังมีคำว่า AIMonitor 2.0 อยู่บริเวรณใต้เมนูครับ": ส่วนหัวของหน้าต่างหลักมี badge "2.0" เป็น TextBlock แยก (`MainWindow.xaml`) grep ชื่อเต็มจึงไม่เจอ → ลบ badge; ตรวจด้วยภาพ ScreenEvidence `dashboard-claude-light` และ `about-version-light`
+- 2- 2026-12-04 — ผู้ใช้ตรวจรับ: "024,025 โอเคแล้วครับ" (ยืนยันโดยรวม ไม่ได้รายงานผลรายข้อ) · หมายเหตุ: ก่อนหน้านั้นภาพที่ผู้ใช้ส่งมาจากแอปที่ติดตั้งในเครื่อง (build `b818a80` ก่อนลบ badge) ยังมี "2.0" — release 2.0.5 ปัจจุบันไม่มีแล้ว ผู้ใช้เลือกติดตั้งซ้ำภายหลัง
+026-11-23 — ผู้ใช้แจ้ง "ยังมีคำว่า AIMonitor 2.0 อยู่บริเวรณใต้เมนูครับ": ส่วนหัวของหน้าต่างหลักมี badge "2.0" เป็น TextBlock แยก (`MainWindow.xaml`) grep ชื่อเต็มจึงไม่เจอ → ลบ badge; ตรวจด้วยภาพ ScreenEvidence `dashboard-claude-light` และ `about-version-light`
 
 ## R-023 · จอ ESP32 แสดงข้อมูลได้โดยไม่ต้องเปิด PC
 
