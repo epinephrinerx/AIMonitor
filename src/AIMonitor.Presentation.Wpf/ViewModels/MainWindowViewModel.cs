@@ -136,6 +136,7 @@ public sealed class MainWindowViewModel : ViewModelBase
 
         RefreshCommand = new RelayCommand(async () => await RefreshAsync(manual: true), () => !IsRefreshing);
         OpenSettingsCommand = new RelayCommand(() => RequestOpenSettings?.Invoke());
+        OpenEspDisplayCommand = new RelayCommand(() => RequestOpenEspDisplay?.Invoke());
         SwitchToWidgetCommand = new RelayCommand(() => RequestSwitchToWidget?.Invoke());
         OpenLogCommand = new RelayCommand(() => RequestOpenLog?.Invoke());
         // F1 is the Readme in 1.3.3; the About menu names each page.
@@ -431,6 +432,7 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     public ICommand RefreshCommand { get; }
     public ICommand OpenSettingsCommand { get; }
+    public ICommand OpenEspDisplayCommand { get; }
     public ICommand SwitchToWidgetCommand { get; }
     public ICommand OpenLogCommand { get; }
     public ICommand OpenAboutCommand { get; }
@@ -659,6 +661,7 @@ public sealed class MainWindowViewModel : ViewModelBase
     }
 
     public event Action? RequestOpenSettings;
+    public event Action? RequestOpenEspDisplay;
     public event Action? RequestSwitchToWidget;
     public event Action? RequestOpenLog;
     public event Action<AboutPage>? RequestOpenAbout;

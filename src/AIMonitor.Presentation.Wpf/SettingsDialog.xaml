@@ -228,6 +228,23 @@
                                   DisplayMemberPath="Label"
                                   IsEnabled="{Binding EspDisplayEnabled}"
                                   Width="220" HorizontalAlignment="Left" Padding="6" />
+                        <Button x:Name="EspDisplayViewStyleButton" Content="View and style…" Click="OnEspDisplayViewStyleClick"
+                                HorizontalAlignment="Left" Margin="0,8,0,0" Cursor="Hand"
+                                ToolTip="Choose what the ESP32 board shows and how it draws the meters.">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <TextBlock x:Name="Label" Text="{TemplateBinding Content}" Foreground="{DynamicResource AccentBrush}" />
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Label" Property="TextDecorations" Value="Underline" />
+                                        </Trigger>
+                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                            <Setter TargetName="Label" Property="TextDecorations" Value="Underline" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
                         <TextBlock Text="Needs the AIMonitor ESP32 firmware. Only service and window names, percentages, severity and reset times are sent; never accounts or keys. Find automatically asks each port for the display and uses the one that answers."
                                    Style="{StaticResource Hint}" />
                     </StackPanel>

@@ -74,6 +74,21 @@ public sealed record AppSettings
     /// <summary>Serial port of the ESP32 desk display, e.g. "COM5", or "auto" to find it by handshake (R-022).</summary>
     public string EspDisplayPort { get; init; } = "auto";
 
+    /// <summary>
+    /// What the ESP32 board shows (R-029): "quota" or "service"; "" = not chosen yet, so frames omit the field and the
+    /// board keeps what it remembers. Separate from <see cref="MainView"/>.
+    /// </summary>
+    public string EspDisplayView { get; init; } = "";
+
+    public const string EspDisplayViewQuota = "quota";
+    public const string EspDisplayViewService = "service";
+
+    /// <summary>How the ESP32 board draws meters (R-029): "gauge" or "bar"; "" = not chosen yet (field omitted). Separate from <see cref="MeterStyle"/>.</summary>
+    public string EspDisplayStyle { get; init; } = "";
+
+    public const string EspDisplayStyleGauge = "gauge";
+    public const string EspDisplayStyleBar = "bar";
+
     public IReadOnlyDictionary<string, ProviderPreference> Providers { get; init; } =
         new Dictionary<string, ProviderPreference>(StringComparer.OrdinalIgnoreCase);
 
@@ -154,6 +169,8 @@ public sealed record AppSettings
             ChartMetric = metric,
             ActiveProvider = activeProvider,
             EspDisplayPort = NormalizeDisplayPort(EspDisplayPort),
+            EspDisplayView = NormalizeEspDisplayView(EspDisplayView),
+            EspDisplayStyle = NormalizeEspDisplayStyle(EspDisplayStyle),
             Providers = providers,
             AgentBudgets = budgets,
             LegacyGeometry = LegacyGeometry is null
@@ -163,6 +180,14 @@ public sealed record AppSettings
                     .ToDictionary(static pair => pair.Key, static pair => pair.Value, StringComparer.OrdinalIgnoreCase),
         };
     }
+
+    /// <summary>"quota" or "service" (exact, case-sensitive, no trimming); anything else, including null, is "" (not chosen). Shared with the serial frame.</summary>
+    public static string NormalizeEspDisplayView(string? view) =>
+        view is EspDisplayViewQuota or EspDisplayViewService ? view : "";
+
+    /// <summary>"gauge" or "bar" (exact, case-sensitive, no trimming); anything else, including null, is "" (not chosen). Shared with the serial frame.</summary>
+    public static string NormalizeEspDisplayStyle(string? style) =>
+        style is EspDisplayStyleGauge or EspDisplayStyleBar ? style : "";
 
     /// <summary>"auto", or a Windows port name "COM1".."COM256" in upper case; anything else falls back to "auto".</summary>
     public static string NormalizeDisplayPort(string? port)

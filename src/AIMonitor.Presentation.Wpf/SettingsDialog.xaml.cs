@@ -49,6 +49,18 @@ public partial class SettingsDialog : Window
         Close();
     }
 
+    private void OnEspDisplayViewStyleClick(object sender, RoutedEventArgs e)
+    {
+        // R-029: the same window as Settings > ESP32 display..., owned by this dialog.
+        var vm = _viewModel ?? DataContext as SettingsViewModel;
+        if (vm is null)
+        {
+            return;
+        }
+
+        new EspDisplayWindow(new EspDisplayViewModel(vm.Session, vm.EspDisplayEnabled)) { Owner = this }.ShowDialog();
+    }
+
     private void OnSaveFailed(string message)
     {
         System.Windows.MessageBox.Show(this, message, "Settings", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);

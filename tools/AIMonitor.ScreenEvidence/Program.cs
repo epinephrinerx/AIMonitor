@@ -306,6 +306,27 @@ internal static class Program
             Capture(settingsWindow, $"settings-{theme}");
             settingsWindow.Close();
 
+            // R-029: the ESP32 display window, enabled with service + bar chosen, and switched off with nothing chosen.
+            var espOnSettings = settings with
+            {
+                EspDisplayEnabled = true,
+                EspDisplayView = AppSettings.EspDisplayViewService,
+                EspDisplayStyle = AppSettings.EspDisplayStyleBar,
+            };
+            using (var espOnSession = new SettingsSession(new MemorySettings(espOnSettings), espOnSettings))
+            {
+                var espOn = new EspDisplayWindow(new EspDisplayViewModel(espOnSession));
+                Capture(espOn, $"esp-display-{theme}");
+                espOn.Close();
+            }
+
+            using (var espOffSession = new SettingsSession(new MemorySettings(settings), settings))
+            {
+                var espOff = new EspDisplayWindow(new EspDisplayViewModel(espOffSession));
+                Capture(espOff, $"esp-display-off-{theme}");
+                espOff.Close();
+            }
+
             var connectionStore = new ProviderConnectionStore(new MemorySecrets(), session);
             foreach (var provider in fixture.Providers)
             {

@@ -25,6 +25,7 @@ public partial class MainWindow : Window
         _session = session ?? throw new ArgumentNullException(nameof(session));
 
         viewModel.RequestOpenSettings += () => (System.Windows.Application.Current as App)?.OpenSettingsDialog();
+        viewModel.RequestOpenEspDisplay += () => (System.Windows.Application.Current as App)?.OpenEspDisplayWindow(this);
         viewModel.RequestSwitchToWidget += () => (System.Windows.Application.Current as App)?.SwitchToWidgetMode();
         viewModel.RequestOpenLog += () => (System.Windows.Application.Current as App)?.OpenUsageLogDialog();
         viewModel.RequestOpenAbout += page => (System.Windows.Application.Current as App)?.OpenAboutDialog(page);

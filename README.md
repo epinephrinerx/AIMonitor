@@ -44,7 +44,9 @@ writes to another tool's credentials and never sends your usage anywhere.
 - **Keyboard**: F5 refresh, Ctrl+W widget, Ctrl+L usage log, Ctrl+P print report, Ctrl+Q exit, F1 this readme.
 - **ESP32 desk display** (optional, off by default): Settings > ESP32 desk display sends the tray's quota readings
   over USB serial to an ESP32 board running the AIMonitor display firmware. Only service and window names,
-  percentages, severity and reset times are sent.
+  percentages, severity and reset times are sent. Settings > ESP32 display... (or "View and style..." in the ESP32 group
+  of Settings) chooses what the board shows (by quota type or by service) and how it draws meters (gauge or bar); a
+  choice you never made is not sent, so the board keeps its own. By service and bar need matching board firmware.
 
 ## Credential handling
 
