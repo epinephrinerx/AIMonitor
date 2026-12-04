@@ -10,6 +10,9 @@ public sealed class MeterDisplayItem : ViewModelBase
 {
     public string Title { get; init; } = "";
 
+    /// <summary>R-027: stands in for a service with nothing to show on a quota page; not a reading.</summary>
+    internal bool IsPlaceholder { get; init; }
+
     /// <summary>The dashboard card's label: <see cref="Title"/> without the "Section · " prefix its
     /// section heading already shows. Widget and tray keep the full <see cref="Title"/>.</summary>
     public string GaugeTitle

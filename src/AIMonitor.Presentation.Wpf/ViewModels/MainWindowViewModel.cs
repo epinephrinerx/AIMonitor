@@ -51,6 +51,7 @@ public sealed class MainWindowViewModel : ViewModelBase
     private string _lastProviderTabId;
     private bool _isQuotaView;
     private bool _applyingView;
+    private bool _replacingTabs;
     private IReadOnlyList<object> _tabs;
 
     public MainWindowViewModel(
@@ -198,8 +199,8 @@ public sealed class MainWindowViewModel : ViewModelBase
         get => _selectedTabItem;
         set
         {
-            // A ListBox whose ItemsSource was replaced writes null back; the selection is kept by the view model.
-            if (value is null || ReferenceEquals(_selectedTabItem, value))
+            // A ListBox whose ItemsSource is being replaced writes null back; the selection is kept by the view model (E14).
+            if ((value is null && _replacingTabs) || ReferenceEquals(_selectedTabItem, value))
             {
                 return;
             }
@@ -563,7 +564,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         var tabs = new List<object>();
         foreach (var page in new[] { SessionPage, WeeklyPage, OtherPage })
         {
-            if (page.MeterSections.Count > 0)
+            if (page.MeterSections.Any(section => section.Meters.Any(m => !m.IsPlaceholder)))
             {
                 tabs.Add(page);
             }
@@ -594,7 +595,16 @@ public sealed class MainWindowViewModel : ViewModelBase
         if (tabsChanged)
         {
             _tabs = next;
-            OnPropertyChanged(nameof(Tabs));
+            _replacingTabs = true;
+            try
+            {
+                OnPropertyChanged(nameof(Tabs));
+            }
+            finally
+            {
+                _replacingTabs = false;
+            }
+
         }
 
         if (target is not null && !_tabs.Contains(target))
@@ -641,7 +651,7 @@ public sealed class MainWindowViewModel : ViewModelBase
     private void RebuildQuotaSections()
     {
         var services = ProviderTabs
-            .Select(t => (t.ProviderId, t.DisplayName, t.Meters, !t.ShowSetupCard || t.HasError, t.ErrorMessage))
+            .Select(t => (t.ProviderId, t.DisplayName, t.Meters, t.HasSnapshot && (!t.ShowSetupCard || t.HasError), t.ErrorMessage))
             .ToList();
         SessionPage.SetQuotaSections(QuotaPages.Build(services, QuotaPage.Session));
         WeeklyPage.SetQuotaSections(QuotaPages.Build(services, QuotaPage.Weekly));

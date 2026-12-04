@@ -46,15 +46,6 @@ public static class QuotaPages
         return sections.Select(s => new MeterSection(s.Heading, s.Meters, columns) { ProviderId = s.ProviderId }).ToList();
     }
 
-    /// <summary>True when a configured service has a window of <paramref name="page"/>.</summary>
-    public static bool HasAny(
-        IEnumerable<(string ProviderId, string DisplayName, IReadOnlyList<MeterDisplayItem> Meters, bool Configured, string Error)> services,
-        QuotaPage page)
-    {
-        ArgumentNullException.ThrowIfNull(services);
-        return services.Any(s => s.Configured && s.Meters.Any(m => WidgetGauges.PageOf(m) == page));
-    }
-
     /// <summary>The meter that stands for a service with nothing to show on a page (error or still loading).</summary>
     public static MeterDisplayItem Placeholder(QuotaPage page, string error)
     {
@@ -62,6 +53,7 @@ public static class QuotaPages
         var title = WidgetGauges.PageTitle(page);
         return new MeterDisplayItem
         {
+            IsPlaceholder = true,
             Title = title,
             GaugeTitle = title,
             Subtitle = oneLine.Length > 0 ? oneLine : "No data",

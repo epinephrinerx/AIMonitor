@@ -276,6 +276,20 @@ public sealed class GaugeControl : FrameworkElement
         return new DashboardTextLayout(maxTextWidth, captionLines);
     }
 
+    /// <summary>
+    /// R-026 E18: the width a caption of <paramref name="textHeight"/> has between the two ends of the ring. The ring is
+    /// open at the bottom (its ends sit 0.643 radius below the centre), so the room is the chord at the lowest ring row
+    /// the caption reaches, less the stroke, and 4 px of air.
+    /// </summary>
+    internal static double ComputeCaptionFreeWidth(double radius, double strokeThickness, double captionOffset, double textHeight)
+    {
+        double r = NonNegative(radius);
+        double endDrop = r * Math.Sin(40.0 * Math.PI / 180.0);
+        double drop = Math.Min(NonNegative(captionOffset) + NonNegative(textHeight), endDrop);
+        double half = Math.Sqrt(Math.Max(0.0, (r * r) - (drop * drop))) - (NonNegative(strokeThickness) / 2.0);
+        return Math.Max(1.0, (2.0 * half) - 4.0);
+    }
+
     internal static string FormatCaptionText(string title, string valueText, bool showInlineValue)
     {
         if (showInlineValue)
@@ -445,19 +459,22 @@ public sealed class GaugeControl : FrameworkElement
 
         if (titleFormatted is not null)
         {
-            if (titleFormatted.Width <= layout.MaxTextWidth)
+            var free = Math.Min(
+                layout.MaxTextWidth,
+                ComputeCaptionFreeWidth(radius, strokeThickness, radius * CaptionOffsetFactor, titleFormatted.Height));
+            if (titleFormatted.Width <= free)
             {
                 // D8: a caption that fits on one line keeps the legacy draw call exactly.
                 dc.DrawText(titleFormatted, new Point(center.X - titleFormatted.Width / 2.0, captionTop));
             }
             else
             {
-                // R-018 G1: wrap to at most the allowed line count, trim the rest, centred at x = 4.
-                titleFormatted.MaxTextWidth = layout.MaxTextWidth;
-                titleFormatted.MaxLineCount = layout.CaptionMaxLines;
+                // R-026 E18: one line, trimmed with an ellipsis to the room inside the ring, centred under the value.
+                titleFormatted.MaxTextWidth = free;
+                titleFormatted.MaxLineCount = 1;
                 titleFormatted.Trimming = TextTrimming.CharacterEllipsis;
                 titleFormatted.TextAlignment = TextAlignment.Center;
-                dc.DrawText(titleFormatted, new Point(4.0, captionTop));
+                dc.DrawText(titleFormatted, new Point(center.X - (free / 2.0), captionTop));
             }
         }
 
