@@ -55,6 +55,16 @@ it confirms after its Inspector A):
 | F6 (A7) | Window: `SizeToContent="WidthAndHeight"`, `ResizeMode="NoResize"`, `MinWidth="380"`, `WindowStartupLocation="CenterOwner"`. Menu item `ESP32 _display…` directly after `_Settings…` (no separator). P6 button sits under the port ComboBox, before the existing note. `esp-display-off-{theme}`: both groups on "Keep the board's choice". ScreenEvidence stays 96 DPI. |
 | F7 (A8) | `DisplayFrame.Build(..., string? view, string? style)`; `null`, wrong case, padded (`"bar "`) or unknown → field omitted. Same normalisation as `AppSettings.Normalize()` (shared helper, exact ordinal match). |
 
+## Coding Owner decisions after tests and review (2026-12-04)
+
+| Id | Decision |
+|---|---|
+| F9 | Tests cancel through `EspDisplayViewModel.CancelCommand` (no `Cancel()` method). |
+| F10 | The main-menu path follows the existing `_Settings…` pattern (`OpenEspDisplayCommand` → `RequestOpenEspDisplay` → `App.OpenEspDisplayWindow(this)`); the test checks the event, the owner is checked by review. |
+| F11 | A submenu `MenuItem` click runs after render: tests pump the dispatcher once after `Click`. |
+| F12 (Reviewer1 #1) | Saving only `EspDisplayView`/`EspDisplayStyle` must not re-run the live appearance apply: `App.OnSettingsChanged` calls `_liveSettingsApplier.Apply` only when some other setting changed compared with the previous settings (`ApplyChoice` is still called every time). Otherwise Apply in the ESP32 window, opened from Settings, reverts the dialog's unsaved preview. |
+| F13 (Reviewer1 #2) | `EspDisplayViewModel(SettingsSession session, bool? displayEnabled = null)`: when opened from the Settings dialog it passes the dialog's current (unsaved) `EspDisplayEnabled`; `IsDisplayOff = !(displayEnabled ?? session.Current.EspDisplayEnabled)`. The main-menu path passes nothing. Supersedes the source named in F3 for that entry point. |
+
 ## Out of scope
 
 Firmware and its `docs/PROTOCOL.md`; board theme light/dark; preview of the board screen; Wi-Fi (R-023); changing
