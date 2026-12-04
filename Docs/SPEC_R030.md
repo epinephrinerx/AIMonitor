@@ -70,6 +70,14 @@ These supersede the rows above where they differ.
 | G14 (G9 seam) | `TrayPolicy.IsStartHiddenRequested(IReadOnlyList<string> args, bool launchedByStartupTask) : bool` — true when any arg is `--minimized`, `--tray` or `-m`, or `launchedByStartupTask`. App passes its result to `ShouldStartHidden`. |
 | G15 | `IStartupTaskHandle` and `PackagedStartupState` live in `AIMonitor.Infrastructure.Windows`. `IsRegistered()` = `GetRegistrationState() ?? false`. Placeholder marker in an identity file = any value containing `PLACEHOLDER`; `package-msix.ps1` then exits non-zero with a message containing "placeholder". `-StageDir`/`-OutputDir` passed explicitly may be any folder; the G12 repo guards apply to the default `artifacts\msix` paths used by `build_installer.ps1`. Windows SDK tools: located from `HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows Kits\Installed Roots` `KitsRoot10` + `bin\<newest>d` (this machine: `D:\Program Files\Windows Kits\10\`), overridable by `-MakeAppxPath`/`-MakePriPath`. |
 
+## Coding Owner decisions after integration and Reviewer2 (2026-12-04)
+
+| Id | Decision |
+|---|---|
+| G16 (Test Author ambiguity 7) | Any exception from `IStartupTaskHandle.RequestEnableAsync` (or `Disable`) is wrapped as `InvalidOperationException` with the S3 message (for `Disable`: "Windows could not turn off start-up for AIMonitor."), original exception as `InnerException`; G6 only reports `InvalidOperationException` to the user. |
+| G17 (Reviewer2 #1, #2) | `Docs/PRIVACY.md` must describe what the code does today, not promise more: `ccusage` and the OpenCode sign-in check run whatever the provider switches say; OpenAI requests can use a key from `OPENAI_ADMIN_KEY`, `OPENAI_API_KEY` or an Admin-shaped key in Codex's auth file as well as a key saved in AIMonitor. No behaviour change in this phase. |
+| G18 (Reviewer2 #3) | In `SettingsViewModel.SaveAsync`, when start-up registration fails the dialog stays open and is not treated as saved: `_saved` stays false (so Cancel still restores live previews) until a later Save succeeds; the settings written before the failure remain written. |
+
 ## Out of scope
 
 Signing, certificates, Partner Center actions, data migration between channels, MSIX for ARM64/x86, App Installer
