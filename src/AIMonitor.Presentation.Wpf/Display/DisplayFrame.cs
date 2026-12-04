@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using AIMonitor.Application.Settings;
 using AIMonitor.Presentation.Wpf.Tray;
 using AIMonitor.Presentation.Wpf.ViewModels;
 
@@ -32,20 +33,30 @@ internal static class DisplayFrame
     /// readings are far below <see cref="MaxLineLength"/>; if they ever are not, later windows of each service are
     /// left out until the line fits, so the display always gets a frame it can read.
     /// </summary>
-    public static string Build(IReadOnlyList<TrayReading> readings, DateTimeOffset now, TimeSpan utcOffset)
+    public static string Build(IReadOnlyList<TrayReading> readings, DateTimeOffset now, TimeSpan utcOffset) =>
+        Build(readings, now, utcOffset, null, null);
+
+    /// <summary>
+    /// As above, plus the board's view and style (R-029). Each is written after "tz" (style, then view) only when it
+    /// is one of the exact values of <see cref="AppSettings"/>; null, "", wrong case or unknown is left out (never
+    /// null), so the board keeps what it remembers.
+    /// </summary>
+    public static string Build(IReadOnlyList<TrayReading> readings, DateTimeOffset now, TimeSpan utcOffset, string? view, string? style)
     {
         ArgumentNullException.ThrowIfNull(readings);
 
-        var line = Build(readings, now, utcOffset, MaxWindows);
+        var chosenView = AppSettings.NormalizeEspDisplayView(view);
+        var chosenStyle = AppSettings.NormalizeEspDisplayStyle(style);
+        var line = Build(readings, now, utcOffset, chosenView, chosenStyle, MaxWindows);
         for (var cap = MaxWindows - 1; line.Length > MaxLineLength && cap >= 0; cap--)
         {
-            line = Build(readings, now, utcOffset, cap);
+            line = Build(readings, now, utcOffset, chosenView, chosenStyle, cap);
         }
 
         return line;
     }
 
-    private static string Build(IReadOnlyList<TrayReading> readings, DateTimeOffset now, TimeSpan utcOffset, int windowCap)
+    private static string Build(IReadOnlyList<TrayReading> readings, DateTimeOffset now, TimeSpan utcOffset, string view, string style, int windowCap)
     {
         using var buffer = new MemoryStream();
         using (var json = new Utf8JsonWriter(buffer))
@@ -54,6 +65,16 @@ internal static class DisplayFrame
             json.WriteNumber("v", ProtocolVersion);
             json.WriteNumber("now", now.ToUnixTimeSeconds());
             json.WriteNumber("tz", (int)Math.Round(utcOffset.TotalMinutes));
+            if (style.Length > 0)
+            {
+                json.WriteString("style", style);
+            }
+
+            if (view.Length > 0)
+            {
+                json.WriteString("view", view);
+            }
+
             json.WriteStartArray("p");
             foreach (var reading in readings.Take(MaxProviders))
             {
