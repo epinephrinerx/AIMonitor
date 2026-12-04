@@ -359,7 +359,7 @@ permissions และ error propagation ของ OpenAI/Gemini เทียบ�
 
 | | |
 |---|---|
-| สถานะ | ✅ ตกลงแล้ว (ผู้ใช้รับรอง 2026-12-04: "รับรอง") |
+| สถานะ | 🔨 กำลังทำ (เฟส 3 ตาม Agent Roster · ฝั่ง Desktop · spec `Docs/SPEC_R029.md`) |
 | วันที่ | 2026-12-04 |
 | แตะส่วนไหน | หน้าต่างใหม่ "ESP32 display" (เปิดจากเมนู Settings) · `AppSettings` (ค่าใหม่สองค่า) · ตัวส่ง serial (`DisplayFrame`/`DisplayFeed`) เพิ่มฟิลด์มุมมองและรูปแบบ · `docs/PROTOCOL.md` และ firmware ใน `D:\Dev\ESP32\AIMonitor` (นอก repo นี้: `ui.cpp` เพิ่มมุมมองทีละ service และรูปแบบแถบ) |
 | เกี่ยวกับ | [[R-022]] (protocol v1) · [[R-027]] (มุมมอง) · [[R-028]] (รูปแบบ gauge/แถบ) · [[R-023]] (พักไว้) |
@@ -390,6 +390,8 @@ permissions และ error propagation ของ OpenAI/Gemini เทียบ�
 - [ ] ทั้ง 4 แบบ (ชนิดโควตา/service × gauge/แถบ) บนบอร์ดจริง ทั้งแนวตั้งและแนวนอน ไม่มีข้อความทับหรือล้นจอ ค่าตรงกับแอป
 - [ ] บอร์ดที่ยังเป็น firmware เดิมยังแสดงผลได้เหมือนเดิมเมื่อได้รับ snapshot ที่มีฟิลด์ใหม่
 - [ ] build, tests และ format ผ่าน; firmware build ผ่าน; มีเทสต์ของ JSON ที่ส่ง
+
+- 2026-12-04 — ผู้ใช้ตัดสินแบ่งงาน: "ฝั่ง Desktop ทำเฉพาะ Desktop" — firmware อยู่กับ session ของ repo `D:\Dev\ESP32\AIMonitor` (style = R-003 ของ repo นั้น เฟส 2, view = R-004 เฟส 3) repo นี้ไม่แก้โฟลเดอร์นั้น ข้อ 3 ใน "ผมเข้าใจว่า" และส่วน firmware ของเกณฑ์ข้อ 3–5 จึงตรวจเมื่อ session นั้น flash บอร์ดแล้ว · ฟิลด์ที่ตกลงกัน: `"style":"gauge"|"bar"` และ `"view":"quota"|"service"` แบบไม่บังคับ protocol ยังเป็น v1
 
 ## R-028 · เลือกรูปแบบการแสดงผลเป็น gauge หรือแถบ ทั้งหน้าหลักและ widget
 
