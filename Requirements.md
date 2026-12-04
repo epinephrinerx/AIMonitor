@@ -359,7 +359,7 @@ permissions และ error propagation ของ OpenAI/Gemini เทียบ�
 
 | | |
 |---|---|
-| สถานะ | 🔨 กำลังทำ (เฟส 3 ตาม Agent Roster · ฝั่ง Desktop · spec `Docs/SPEC_R029.md`) |
+| สถานะ | 🧪 รอตรวจรับ (ฝั่ง Desktop เสร็จ · merge `6c15a35`, `9f7ee8d` · ข้อ 2–4 รอ firmware ของ session ESP32 flash บอร์ด) |
 | วันที่ | 2026-12-04 |
 | แตะส่วนไหน | หน้าต่างใหม่ "ESP32 display" (เปิดจากเมนู Settings) · `AppSettings` (ค่าใหม่สองค่า) · ตัวส่ง serial (`DisplayFrame`/`DisplayFeed`) เพิ่มฟิลด์มุมมองและรูปแบบ · `docs/PROTOCOL.md` และ firmware ใน `D:\Dev\ESP32\AIMonitor` (นอก repo นี้: `ui.cpp` เพิ่มมุมมองทีละ service และรูปแบบแถบ) |
 | เกี่ยวกับ | [[R-022]] (protocol v1) · [[R-027]] (มุมมอง) · [[R-028]] (รูปแบบ gauge/แถบ) · [[R-023]] (พักไว้) |
@@ -389,10 +389,11 @@ permissions และ error propagation ของ OpenAI/Gemini เทียบ�
 - [ ] กดเลือกแล้วจอบอร์ดเปลี่ยนภายใน 2 วินาทีโดยไม่ต้องรอ refresh
 - [ ] ทั้ง 4 แบบ (ชนิดโควตา/service × gauge/แถบ) บนบอร์ดจริง ทั้งแนวตั้งและแนวนอน ไม่มีข้อความทับหรือล้นจอ ค่าตรงกับแอป
 - [ ] บอร์ดที่ยังเป็น firmware เดิมยังแสดงผลได้เหมือนเดิมเมื่อได้รับ snapshot ที่มีฟิลด์ใหม่
-- [ ] build, tests และ format ผ่าน; firmware build ผ่าน; มีเทสต์ของ JSON ที่ส่ง
+- [ ] build, tests และ format ผ่าน; firmware build ผ่าน; มีเทสต์ของ JSON ที่ส่ง — ฝั่ง Desktop ผ่านแล้ว (Release/Debug 0 warning · Domain 344, Application 333, Infrastructure 1,659, WPF 1,244 ผ่านทั้งหมด · ชุด R-029 รันซ้ำ 5 รอบผ่าน · format, verify_packages, verification 10 ผ่าน · `DisplayFrameChoiceTests` ตรวจ JSON ทั้ง 9 แบบ); ส่วน firmware build เป็นของ session ESP32
 
 - 2026-12-04 — ผู้ใช้ตัดสินแบ่งงาน: "ฝั่ง Desktop ทำเฉพาะ Desktop" — firmware อยู่กับ session ของ repo `D:\Dev\ESP32\AIMonitor` (style = R-003 ของ repo นั้น เฟส 2, view = R-004 เฟส 3) repo นี้ไม่แก้โฟลเดอร์นั้น ข้อ 3 ใน "ผมเข้าใจว่า" และส่วน firmware ของเกณฑ์ข้อ 3–5 จึงตรวจเมื่อ session นั้น flash บอร์ดแล้ว · ฟิลด์ที่ตกลงกัน: `"style":"gauge"|"bar"` และ `"view":"quota"|"service"` แบบไม่บังคับ protocol ยังเป็น v1
 - 2026-12-04 — ตามสัญญาฟิลด์ของ firmware: ค่าตั้งต้นของทั้งมุมมองและรูปแบบเป็น "Keep the board's choice" (ไม่ส่งฟิลด์ บอร์ดใช้ค่าที่จำไว้) แทนคำว่า "ค่าตั้งต้น quota/gauge" ในข้อ 1 ข้างบน (คำตัดสิน F4 ใน `Docs/SPEC_R029.md`)
+- 2026-12-04 — ฝั่ง Desktop เสร็จตาม Agent Roster: Inspector A/B (gemini) · WO4 (Sonnet) · Test Author (Haiku) · Reviewer1 (Fable) ยอมรับ · Reviewer2 (gemini แทน Codex) ไม่พบข้อบกพร่อง · mutant 21 ตัว ที่รอดปิดหมด (คำตัดสิน F9–F14) · ข้อ 1 ให้คุณลองในแอป (เมนู Settings › ESP32 display… และปุ่ม "View and style…" ใน Settings) · ข้อ 2–4 ต้องรอบอร์ดที่มี firmware รองรับ style (R-003) และ view (R-004) ของ repo ESP32
 
 ## R-028 · เลือกรูปแบบการแสดงผลเป็น gauge หรือแถบ ทั้งหน้าหลักและ widget
 
