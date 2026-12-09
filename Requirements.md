@@ -1,6 +1,6 @@
 # Requirements — AIMonitor 2.0
 
-บันทึกสิ่งที่ตกลงกันไว้ · อัปเดตล่าสุด 2026-12-04
+บันทึกสิ่งที่ตกลงกันไว้ · อัปเดตล่าสุด 2026-12-08
 บริบทของโปรเจกต์อยู่ที่ `AGENTS.md` และ `CLAUDE.md` — ไฟล์นี้ไม่เล่าซ้ำ
 
 | สถานะ | หมายถึง |
@@ -354,6 +354,41 @@ permissions และ error propagation ของ OpenAI/Gemini เทียบ�
 **ความคืบหน้า:**
 - 2026-10-15 — ปรับปรุงคำแนะนำ login ใน `ProviderMeta.OpenAi.SetupHint` และ `OpenAiLiveQuotaClient.SetupHint`; ซิงก์ assertion ใน `ProviderMetaTests`; ผ่าน `dotnet build` (0 warnings/errors), `dotnet format` (สะอาด) และ `dotnet test` (1,403 passed ครบถ้วน); สรุปข้อมูลเพิ่มเติมที่พร้อมแสดงผลใน `Docs/HANDOFF_R008.md`
 - 2026-10-16 — ผู้ใช้ตรวจคำแนะนำ login ใน UI จริงแล้วผ่าน
+
+## R-031 · ส่งข้อมูลไปจอผ่าน CenterMonitor Bridge (TCP)
+
+| | |
+|---|---|
+| สถานะ | 🔨 กำลังทำ (รับรอง 2026-12-09: "ทำงานต่อครับ") |
+| วันที่ | 2026-12-08 |
+| แตะส่วนไหน | `AppSettings` (โหมดการเชื่อมต่อ + พอร์ต bridge) · `SettingsDialog` ส่วนจอ ESP32 · `DisplayFeed` (รอบลองใหม่ของ bridge) · ตัวเชื่อมต่อ TCP ใหม่ใน Infrastructure/Display · `App.xaml.cs` · tooltip/สถานะจอ · `Docs/PRIVACY.md` |
+| เกี่ยวกับ | [[R-022]] (protocol serial เดิม) · [[R-029]] (หน้าจอตั้งค่าจอ ESP32) · [[R-030]] (ทำบน branch เดียวกันเพราะแตะ `App.xaml.cs`/`SettingsDialog`) · แบบอย่าง R-MINI-011 ใน AIMonitorMini |
+
+**คุณระบุ:**
+> อ่านเมนู setting จากโปรเจ็คต์ D:\Dev\Apps\AIMonitorMini ว่าต้องแก้ไขเมนูตั้งค่าเพื่อให้ส่งข้อมูลไปยัง bridge อย่างไร ที่พอร์ตไหนครับ
+> ตอนนี้ฝั่ง bridge พร้อมแล้วครับ ทำต่อได้เลย
+
+**ผมเข้าใจว่า:**
+1. Settings › จอ ESP32 เลือกการเชื่อมต่อได้สองแบบ: USB Serial (COM: Auto/รายชื่อพอร์ตแบบเดิม) หรือ **CenterMonitor Bridge (TCP)** พร้อมช่องพอร์ต ค่าเริ่ม 7782 รับ 1–65535 ตัวเลขเท่านั้น
+2. โหมด bridge ต่อ `127.0.0.1:<พอร์ต>` เท่านั้น ส่งบรรทัดเดียวกับ serial (UTF-8 + `
+`) handshake `ping` → `pong aimonitor-cyd 1` ภายใน 1.5 s แบบเดิม
+3. ต่อไม่ได้หรือถูกตัด → ลองใหม่ทุก 3 s (COM ยัง 15 s เท่าเดิม) ไม่มี popup error · โหมด bridge ไม่สแกน COM
+4. ~~สถานะ/tooltip แสดง "CenterMonitor Bridge (127.0.0.1:N)"~~ ตัดออก 2026-12-09: AIMonitor ไม่มีหน้าแสดงสถานะการเชื่อมต่อจอมาตั้งแต่ R-022 (SPEC_R031 D1) Settings แสดงข้อความว่าต่อ 127.0.0.1 เท่านั้นแทน
+5. บันทึกค่าลง settings อยู่รอดหลังเปิดใหม่ ค่าที่เสียกลับเป็น COM/7782
+6. PRIVACY ระบุการเชื่อมต่อ TCP ภายในเครื่อง (loopback) ทั้งตัว Inno และตัว Store
+
+**ไม่รวม:**
+- ไม่ต่อไปเครื่องอื่น ไม่ใส่ชื่อ host ไม่มี TLS/ยืนยันตัวตน (ตามข้อตกลง bridge)
+- ไม่แก้ bridge, firmware ESP32 หรือ AIMonitorMini
+- ไม่เปลี่ยน protocol หรือรูปแบบข้อมูลที่ส่ง
+
+**ตรวจรับเมื่อ:**
+- [ ] เลือก bridge และพอร์ตใน Settings แล้วค่าอยู่รอดหลังเปิดแอปใหม่ (เทสต์ save/load)
+- [ ] พอร์ตผิด (0, 70000, ตัวอักษร) ถูกปฏิเสธพร้อมข้อความ และไม่ถูกบันทึก (เทสต์)
+- [ ] ตัวเชื่อมต่อไม่ต่อไป host อื่นนอกจาก 127.0.0.1 (เทสต์)
+- [ ] ต่อ bridge จริงแล้วจอแสดงข้อมูลเหมือนผ่าน COM (คุณตรวจ)
+- [ ] ปิด bridge แล้วเปิดใหม่ แอปต่อเองภายในราว 3 s โดยไม่มี error รบกวน (คุณตรวจ)
+- [ ] สลับกลับเป็น COM แล้วทำงานเหมือนเดิม (คุณตรวจ)
 
 ## R-030 · ออก AIMonitor ใน Microsoft Store แบบ MSIX
 
