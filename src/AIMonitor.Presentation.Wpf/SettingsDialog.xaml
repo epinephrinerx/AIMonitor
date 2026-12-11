@@ -223,10 +223,10 @@
                                   Foreground="{DynamicResource TextPrimaryBrush}" />
                         <TextBlock Text="Connection" Style="{StaticResource FieldLabel}" />
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                            <RadioButton x:Name="EspConnectionComRadio" Content="USB serial port" GroupName="EspDisplayConnection"
+                            <RadioButton x:Name="EspConnectionComRadio" Content="USB serial port"
                                          IsChecked="{Binding EspDisplayUsesCom}" IsEnabled="{Binding EspDisplayEnabled}"
                                          Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,16,0" />
-                            <RadioButton x:Name="EspConnectionBridgeRadio" Content="CenterMonitor Bridge (TCP on this PC)" GroupName="EspDisplayConnection"
+                            <RadioButton x:Name="EspConnectionBridgeRadio" Content="CenterMonitor Bridge (TCP on this PC)"
                                          IsChecked="{Binding EspDisplayUsesBridge}" IsEnabled="{Binding EspDisplayEnabled}"
                                          Foreground="{DynamicResource TextPrimaryBrush}" />
                         </StackPanel>
