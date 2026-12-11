@@ -70,7 +70,7 @@ public sealed record AppSettings
 
     public string ActiveProvider { get; init; } = "claude";
 
-    /// <summary>Send quota readings to the ESP32 desk display over USB serial (R-022). Off unless switched on.</summary>
+    /// <summary>Send quota readings to the ESP32 desk display over serial or a local TCP bridge (R-031). Off unless switched on.</summary>
     public bool EspDisplayEnabled { get; init; }
 
     /// <summary>Serial port of the ESP32 desk display, e.g. "COM5", or "auto" to find it by handshake (R-022).</summary>
