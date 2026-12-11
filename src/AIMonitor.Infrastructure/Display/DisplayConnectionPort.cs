@@ -24,7 +24,7 @@ public sealed class DisplayConnectionPort : ISerialDisplayPort
         if (portName is not null && BridgeEndpoint.TryParse(portName, out var port)) return OpenBridge(portName, port);
         if (portName is not null && portName.StartsWith(BridgeEndpoint.Prefix, StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("Invalid CenterMonitor Bridge port.", nameof(portName));
-        return _serial.Open(portName);
+        return _serial.Open(portName!);
     }
 
     private static BridgeConnection OpenBridge(string name, int port)
