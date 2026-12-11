@@ -152,13 +152,13 @@ public sealed class DisplayConnectionPortTests : IDisposable
     }
 
     [Fact]
-    public void Open_PortNameIsEchoedExactly_AndPrefixIsCaseInsensitive()
+    public async Task Open_PortNameIsEchoedExactly_AndPrefixIsCaseInsensitive()
     {
         var name = "TCP:" + ListenerPort;
         var accept = _listener.AcceptTcpClientAsync();
 
         using var connection = CreatePort().Open(name);
-        _cleanup.Add(accept.GetAwaiter().GetResult());
+        _cleanup.Add(await accept.WaitAsync(Wait));
 
         Assert.Equal(name, connection.PortName);
         Assert.Empty(_serial.Opened);
@@ -196,7 +196,7 @@ public sealed class DisplayConnectionPortTests : IDisposable
     }
 
     [Fact]
-    public void WriteLine_LargeLine_IsSentCompletely()
+    public async Task WriteLine_LargeLine_IsSentCompletely()
     {
         var (client, server) = Connect();
         var line = new string('x', 300_000);
@@ -204,9 +204,9 @@ public sealed class DisplayConnectionPortTests : IDisposable
 
         client.WriteLine(line);
 
-        Assert.True(received.Wait(Wait));
-        Assert.Equal(line.Length + 1, received.Result.Length);
-        Assert.Equal((byte)'\n', received.Result[^1]);
+        var bytes = await received.WaitAsync(Wait);
+        Assert.Equal(line.Length + 1, bytes.Length);
+        Assert.Equal((byte)'\n', bytes[^1]);
     }
 
     // ---- reading ----
@@ -246,7 +246,7 @@ public sealed class DisplayConnectionPortTests : IDisposable
     }
 
     [Fact]
-    public void ReadLine_OneLineSplitAcrossSegments_IsJoined()
+    public async Task ReadLine_OneLineSplitAcrossSegments_IsJoined()
     {
         var (client, server) = Connect();
         var read = Task.Run(() => client.ReadLine(Wait));
@@ -257,12 +257,11 @@ public sealed class DisplayConnectionPortTests : IDisposable
         Thread.Sleep(150);
         Send(server, "\n");
 
-        Assert.True(read.Wait(Wait));
-        Assert.Equal("pong aimonitor-cyd 1", read.Result);
+        Assert.Equal("pong aimonitor-cyd 1", await read.WaitAsync(Wait));
     }
 
     [Fact]
-    public void ReadLine_MultiByteCharacterSplitAcrossSegments_DecodesCorrectly()
+    public async Task ReadLine_MultiByteCharacterSplitAcrossSegments_DecodesCorrectly()
     {
         var (client, server) = Connect();
         var bytes = new UTF8Encoding(false).GetBytes("ok é€\n");
@@ -273,8 +272,7 @@ public sealed class DisplayConnectionPortTests : IDisposable
         Thread.Sleep(150);
         Send(server, bytes[split..]);
 
-        Assert.True(read.Wait(Wait));
-        Assert.Equal("ok é€", read.Result);
+        Assert.Equal("ok é€", await read.WaitAsync(Wait));
     }
 
     [Fact]
@@ -327,7 +325,7 @@ public sealed class DisplayConnectionPortTests : IDisposable
     }
 
     [Fact]
-    public void ReadLine_UnterminatedLineLongerThan65536Bytes_ThrowsIOException()
+    public async Task ReadLine_UnterminatedLineLongerThan65536Bytes_ThrowsIOException()
     {
         var (client, server) = Connect();
         var sender = Task.Run(() =>
@@ -336,7 +334,7 @@ public sealed class DisplayConnectionPortTests : IDisposable
         });
 
         Assert.Throws<IOException>(() => client.ReadLine(Wait));
-        sender.Wait(Wait);
+        await sender.WaitAsync(Wait);
     }
 
     // ---- peer close (R2, R5) ----
@@ -443,7 +441,7 @@ public sealed class DisplayConnectionPortTests : IDisposable
     }
 
     [Fact]
-    public void Dispose_ClosesTheSocket_SoThePeerSeesEndOfStream()
+    public async Task Dispose_ClosesTheSocket_SoThePeerSeesEndOfStream()
     {
         var (client, server) = Connect();
 
@@ -451,14 +449,14 @@ public sealed class DisplayConnectionPortTests : IDisposable
 
         var buffer = new byte[1];
         using var cts = new CancellationTokenSource(Wait);
-        var n = server.GetStream().ReadAsync(buffer, cts.Token).AsTask().GetAwaiter().GetResult();
+        var n = await server.GetStream().ReadAsync(buffer, cts.Token);
         Assert.Equal(0, n);
     }
 
     // ---- through DisplayFeed ----
 
     [Fact]
-    public void DisplayFeed_ConnectsOverTheBridge_AndSendsAFrame()
+    public async Task DisplayFeed_ConnectsOverTheBridge_AndSendsAFrame()
     {
         var clock = new FakeClock(new DateTimeOffset(2026, 12, 11, 8, 0, 0, TimeSpan.Zero));
         using var feed = new DisplayFeed(CreatePort(), clock);
@@ -483,7 +481,7 @@ public sealed class DisplayConnectionPortTests : IDisposable
 
         feed.Step();
 
-        Assert.True(serverTask.Wait(Wait));
+        await serverTask.WaitAsync(Wait);
         Assert.Equal(DisplayFeedState.Connected, feed.State);
         Assert.Equal(BridgeName, feed.ConnectedPort);
         Assert.Equal([DisplayFeed.PingLine, "frame-1"], serverLines);
