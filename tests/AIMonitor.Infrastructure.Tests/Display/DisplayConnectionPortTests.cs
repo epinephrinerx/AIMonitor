@@ -511,7 +511,8 @@ public sealed class DisplayConnectionPortTests : IDisposable
     {
         var (client, server) = Connect();
         server.Client.LingerState = new LingerOption(true, 0);
-        server.Close();
+        server.Client.Close();
+        server.Dispose();
 
         IOException? caught = null;
         var stopwatch = Stopwatch.StartNew();
@@ -538,7 +539,8 @@ public sealed class DisplayConnectionPortTests : IDisposable
     {
         var (client, server) = Connect();
         server.Client.LingerState = new LingerOption(true, 0);
-        server.Close();
+        server.Client.Close();
+        server.Dispose();
 
         IOException? caught = null;
         var stopwatch = Stopwatch.StartNew();
