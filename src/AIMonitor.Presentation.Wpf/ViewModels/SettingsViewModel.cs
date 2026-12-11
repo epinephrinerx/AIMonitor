@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using System.Windows.Input;
+using AIMonitor.Application.Display;
 using AIMonitor.Application.Settings;
 using AIMonitor.Application.Windows;
 
@@ -42,6 +43,8 @@ public sealed class SettingsViewModel : ViewModelBase
     private readonly List<AgentBudgetRowViewModel> _budgetRows;
 
     private bool _espDisplayEnabled;
+    private bool _espDisplayUsesBridge;
+    private string _espBridgePortText;
     private DisplayPortOption _selectedDisplayPort;
 
     /// <summary>The session this dialog edits; the ESP32 view/style window (R-029) saves into the same one.</summary>
@@ -92,13 +95,15 @@ public sealed class SettingsViewModel : ViewModelBase
         _hasBudgetError = _budgetRows.Any(static r => r.HasError);
 
         _espDisplayEnabled = _entrySettings.EspDisplayEnabled;
+        _espDisplayUsesBridge = _entrySettings.EspDisplayUsesBridge();
+        _espBridgePortText = _entrySettings.EspBridgePort.ToString(CultureInfo.InvariantCulture);
         DisplayPortOptions = DisplayPortOption.Build(serialPortNames, _entrySettings.EspDisplayPort);
         _selectedDisplayPort = DisplayPortOptions.First(o =>
             string.Equals(o.Value, AppSettings.NormalizeDisplayPort(_entrySettings.EspDisplayPort), StringComparison.OrdinalIgnoreCase));
 
         SaveCommand = new RelayCommand(
             async () => await ExecuteSaveCommandAsync(),
-            () => !HasIntervalError && !HasBudgetError);
+            () => !HasIntervalError && !HasBudgetError && !HasBridgePortError);
         CancelCommand = new RelayCommand(Cancel);
     }
 
@@ -373,8 +378,58 @@ public sealed class SettingsViewModel : ViewModelBase
     public bool EspDisplayEnabled
     {
         get => _espDisplayEnabled;
-        set => SetProperty(ref _espDisplayEnabled, value);
+        set
+        {
+            if (!SetProperty(ref _espDisplayEnabled, value)) return;
+            OnPropertyChanged(nameof(IsComPortEnabled));
+            OnPropertyChanged(nameof(IsBridgePortEnabled));
+            OnPropertyChanged(nameof(HasBridgePortError));
+            RaiseSaveCanExecuteChanged();
+        }
     }
+
+    public bool EspDisplayUsesBridge
+    {
+        get => _espDisplayUsesBridge;
+        set
+        {
+            if (!SetProperty(ref _espDisplayUsesBridge, value)) return;
+            OnPropertyChanged(nameof(EspDisplayUsesCom));
+            OnPropertyChanged(nameof(IsComPortEnabled));
+            OnPropertyChanged(nameof(IsBridgePortEnabled));
+            OnPropertyChanged(nameof(HasBridgePortError));
+            RaiseSaveCanExecuteChanged();
+        }
+    }
+
+    public bool EspDisplayUsesCom
+    {
+        get => !EspDisplayUsesBridge;
+        set => EspDisplayUsesBridge = !value;
+    }
+
+    public string EspBridgePortText
+    {
+        get => _espBridgePortText;
+        set
+        {
+            var text = value ?? "";
+            if (!SetProperty(ref _espBridgePortText, text)) return;
+            OnPropertyChanged(nameof(EspBridgePortError));
+            OnPropertyChanged(nameof(HasBridgePortError));
+            RaiseSaveCanExecuteChanged();
+        }
+    }
+
+    public string EspBridgePortError => BridgeEndpoint.ParsePortText(EspBridgePortText) is null
+        ? "Enter a number from 1 to 65535."
+        : "";
+
+    public bool HasBridgePortError => EspBridgePortError.Length > 0 && IsBridgePortEnabled;
+    public bool IsComPortEnabled => EspDisplayEnabled && !EspDisplayUsesBridge;
+    public bool IsBridgePortEnabled => EspDisplayEnabled && EspDisplayUsesBridge;
+
+    private void RaiseSaveCanExecuteChanged() => (SaveCommand as RelayCommand)?.RaiseCanExecuteChanged();
 
     /// <summary>"Find automatically" followed by the serial ports present when the dialog opened.</summary>
     public IReadOnlyList<DisplayPortOption> DisplayPortOptions { get; }
@@ -463,7 +518,9 @@ public sealed class SettingsViewModel : ViewModelBase
                 DashboardHeight = SelectedWindowSize.Height,
                 AgentBudgets = BuildBudgetsFromRows(),
                 EspDisplayEnabled = EspDisplayEnabled,
-                EspDisplayPort = SelectedDisplayPort.Value
+                EspDisplayPort = SelectedDisplayPort.Value,
+                EspDisplayConnection = EspDisplayUsesBridge ? AppSettings.EspDisplayConnectionBridge : AppSettings.EspDisplayConnectionCom,
+                EspBridgePort = BridgeEndpoint.ParsePortText(EspBridgePortText) ?? _entrySettings.EspBridgePort
             }).ConfigureAwait(true);
 
             // Update Windows startup entry only on Save (PAR-024, PAR-027)

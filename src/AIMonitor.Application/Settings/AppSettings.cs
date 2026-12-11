@@ -1,3 +1,5 @@
+using AIMonitor.Application.Display;
+
 namespace AIMonitor.Application.Settings;
 
 public sealed record AppSettings
@@ -68,11 +70,20 @@ public sealed record AppSettings
 
     public string ActiveProvider { get; init; } = "claude";
 
-    /// <summary>Send quota readings to the ESP32 desk display over USB serial (R-022). Off unless switched on.</summary>
+    /// <summary>Send quota readings to the ESP32 desk display over serial or a local TCP bridge (R-031). Off unless switched on.</summary>
     public bool EspDisplayEnabled { get; init; }
 
     /// <summary>Serial port of the ESP32 desk display, e.g. "COM5", or "auto" to find it by handshake (R-022).</summary>
     public string EspDisplayPort { get; init; } = "auto";
+
+    public const string EspDisplayConnectionCom = "com";
+    public const string EspDisplayConnectionBridge = "bridge";
+    public string EspDisplayConnection { get; init; } = EspDisplayConnectionCom;
+    public int EspBridgePort { get; init; } = BridgeEndpoint.DefaultPort;
+    public bool EspDisplayUsesBridge() => EspDisplayConnection == EspDisplayConnectionBridge;
+    public string EspDisplayFeedPort() => EspDisplayUsesBridge()
+        ? BridgeEndpoint.PortName(BridgeEndpoint.IsValidPort(EspBridgePort) ? EspBridgePort : BridgeEndpoint.DefaultPort)
+        : NormalizeDisplayPort(EspDisplayPort);
 
     /// <summary>
     /// What the ESP32 board shows (R-029): "quota" or "service"; "" = not chosen yet, so frames omit the field and the
@@ -169,6 +180,10 @@ public sealed record AppSettings
             ChartMetric = metric,
             ActiveProvider = activeProvider,
             EspDisplayPort = NormalizeDisplayPort(EspDisplayPort),
+            EspDisplayConnection = EspDisplayConnection is EspDisplayConnectionCom or EspDisplayConnectionBridge
+                ? EspDisplayConnection
+                : EspDisplayConnectionCom,
+            EspBridgePort = BridgeEndpoint.IsValidPort(EspBridgePort) ? EspBridgePort : BridgeEndpoint.DefaultPort,
             EspDisplayView = NormalizeEspDisplayView(EspDisplayView),
             EspDisplayStyle = NormalizeEspDisplayStyle(EspDisplayStyle),
             Providers = providers,

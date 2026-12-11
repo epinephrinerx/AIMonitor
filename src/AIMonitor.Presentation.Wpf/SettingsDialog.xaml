@@ -218,16 +218,42 @@
                 <Border x:Name="EspDisplayGroup" Style="{StaticResource GroupCard}" Margin="0">
                     <StackPanel>
                         <TextBlock Text="ESP32 desk display" Style="{StaticResource GroupTitle}" />
-                        <CheckBox x:Name="EspDisplayCheckBox" Content="Send quota to an ESP32 display over USB"
+                        <CheckBox x:Name="EspDisplayCheckBox" Content="Send quota to an ESP32 display"
                                   IsChecked="{Binding EspDisplayEnabled}"
                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="Connection" Style="{StaticResource FieldLabel}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <RadioButton x:Name="EspConnectionComRadio" Content="USB serial port"
+                                         IsChecked="{Binding EspDisplayUsesCom}" IsEnabled="{Binding EspDisplayEnabled}"
+                                         Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,16,0" />
+                            <RadioButton x:Name="EspConnectionBridgeRadio" Content="CenterMonitor Bridge (TCP on this PC)"
+                                         IsChecked="{Binding EspDisplayUsesBridge}" IsEnabled="{Binding EspDisplayEnabled}"
+                                         Foreground="{DynamicResource TextPrimaryBrush}" />
+                        </StackPanel>
                         <TextBlock Text="Port" Style="{StaticResource FieldLabel}" />
                         <ComboBox x:Name="EspDisplayPortComboBox"
                                   ItemsSource="{Binding DisplayPortOptions}"
                                   SelectedItem="{Binding SelectedDisplayPort}"
                                   DisplayMemberPath="Label"
-                                  IsEnabled="{Binding EspDisplayEnabled}"
+                                  IsEnabled="{Binding IsComPortEnabled}"
                                   Width="220" HorizontalAlignment="Left" Padding="6" />
+                        <TextBlock Text="Bridge port" Style="{StaticResource FieldLabel}" />
+                        <TextBox x:Name="EspBridgePortTextBox" Text="{Binding EspBridgePortText, UpdateSourceTrigger=PropertyChanged}"
+                                 MaxLength="5" Width="90" HorizontalAlignment="Left" Padding="6"
+                                 IsEnabled="{Binding IsBridgePortEnabled}" />
+                        <TextBlock x:Name="EspBridgePortError" Text="{Binding EspBridgePortError}" TextWrapping="Wrap" FontSize="11"
+                                   Foreground="{DynamicResource SeverityCriticalBrush}" Margin="0,2,0,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasBridgePortError}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                         <Button x:Name="EspDisplayViewStyleButton" Content="View and style…" Click="OnEspDisplayViewStyleClick"
                                 HorizontalAlignment="Left" Margin="0,8,0,0" Cursor="Hand"
                                 ToolTip="Choose what the ESP32 board shows and how it draws the meters.">
@@ -247,6 +273,19 @@
                         </Button>
                         <TextBlock Text="Needs the AIMonitor ESP32 firmware. Only service and window names, percentages, severity and reset times are sent; never accounts or keys. Find automatically asks each port for the display and uses the one that answers."
                                    Style="{StaticResource Hint}" />
+                        <TextBlock x:Name="EspBridgeHint" Text="AIMonitor connects only to 127.0.0.1 (this PC). Start CenterMonitor Bridge first; AIMonitor retries every 3 seconds."
+                                   TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding EspDisplayUsesBridge}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </StackPanel>
                 </Border>
             </StackPanel>
