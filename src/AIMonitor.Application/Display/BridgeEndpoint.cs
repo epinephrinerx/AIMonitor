@@ -30,7 +30,9 @@ public static class BridgeEndpoint
         var value = portName.AsSpan(Prefix.Length);
         if (value.Length is < 1 or > 5) return false;
         foreach (var c in value) if (!char.IsAsciiDigit(c)) return false;
-        return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out port) && IsValidPort(port);
+        if (int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out port) && IsValidPort(port)) return true;
+        port = 0;
+        return false;
     }
 
     public static string DisplayName(int port) => IsValidPort(port)
