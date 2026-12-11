@@ -22,7 +22,7 @@ public sealed class DisplayConnectionPort : ISerialDisplayPort
     public ISerialDisplayConnection Open(string portName)
     {
         if (BridgeEndpoint.TryParse(portName, out var port)) return OpenBridge(portName, port);
-        if (portName?.StartsWith(BridgeEndpoint.Prefix, StringComparison.OrdinalIgnoreCase) == true)
+        if (portName.StartsWith(BridgeEndpoint.Prefix, StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("Invalid CenterMonitor Bridge port.", nameof(portName));
         return _serial.Open(portName);
     }
