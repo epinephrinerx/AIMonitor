@@ -21,10 +21,10 @@ public sealed class DisplayConnectionPort : ISerialDisplayPort
 
     public ISerialDisplayConnection Open(string portName)
     {
-        if (BridgeEndpoint.TryParse(portName, out var port)) return OpenBridge(portName, port);
-        if (portName.StartsWith(BridgeEndpoint.Prefix, StringComparison.OrdinalIgnoreCase))
+        if (portName is not null && BridgeEndpoint.TryParse(portName, out var port)) return OpenBridge(portName, port);
+        if (portName is not null && portName.StartsWith(BridgeEndpoint.Prefix, StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("Invalid CenterMonitor Bridge port.", nameof(portName));
-        return _serial.Open(portName);
+        return _serial.Open(portName!);
     }
 
     private static BridgeConnection OpenBridge(string name, int port)
@@ -95,18 +95,18 @@ public sealed class DisplayConnectionPort : ISerialDisplayPort
                 if (_buffer.Count > MaxPartialLineBytes) throw new IOException("CenterMonitor Bridge line exceeded 65,536 bytes.");
 
                 var remainingTicks = deadline - Stopwatch.GetTimestamp();
-                if (timeout <= TimeSpan.Zero || remainingTicks <= 0)
-                {
-                    if (!socket.Poll(0, SelectMode.SelectRead)) return null;
-                }
-                else
-                {
-                    var micros = (int)Math.Min(int.MaxValue, Math.Max(1, remainingTicks * 1_000_000L / Stopwatch.Frequency));
-                    if (!socket.Poll(micros, SelectMode.SelectRead)) return null;
-                }
-
                 try
                 {
+                    if (timeout <= TimeSpan.Zero || remainingTicks <= 0)
+                    {
+                        if (!socket.Poll(0, SelectMode.SelectRead)) return null;
+                    }
+                    else
+                    {
+                        var micros = (int)Math.Min(int.MaxValue, Math.Max(1, remainingTicks * 1_000_000L / Stopwatch.Frequency));
+                        if (!socket.Poll(micros, SelectMode.SelectRead)) return null;
+                    }
+
                     var count = socket.Receive(scratch, SocketFlags.None);
                     if (count == 0) throw MarkClosed();
                     for (var i = 0; i < count; i++) _buffer.Add(scratch[i]);

@@ -134,6 +134,25 @@ public sealed class SettingsDialogBridgeXamlTests
     }
 
     [Fact]
+    public void BridgePortError_TogglesWithTheCheckBox_InBridgeModeWithInvalidText()
+    {
+        WithDialog(
+            new AppSettings { EspDisplayEnabled = true, EspDisplayConnection = "bridge" },
+            (dialog, vm) =>
+            {
+                var error = Find<TextBlock>(dialog, "EspBridgePortError");
+                vm.EspBridgePortText = "abc";
+                Assert.Equal(Visibility.Visible, error.Visibility);
+
+                vm.EspDisplayEnabled = false;
+                Assert.Equal(Visibility.Collapsed, error.Visibility);
+
+                vm.EspDisplayEnabled = true;
+                Assert.Equal(Visibility.Visible, error.Visibility);
+            });
+    }
+
+    [Fact]
     public void BridgeHint_HasTheTextAndIsVisibleExactlyWhenTheBridgeIsChosen()
     {
         WithDialog(new AppSettings(), (dialog, vm) =>
@@ -236,8 +255,6 @@ public sealed class SettingsDialogBridgeXamlTests
                 Assert.True(firstVm.EspDisplayUsesBridge);
             }
 
-            first.Close();
-
             var secondSettings = new AppSettings { EspDisplayEnabled = true, EspDisplayConnection = "com" };
             using var secondSession = new SettingsSession(new StoreFake(secondSettings), secondSettings);
             var secondVm = new SettingsViewModel(secondSession, new RegistrarFake(), _ => { }, serialPortNames: ["COM3"]);
@@ -252,6 +269,7 @@ public sealed class SettingsDialogBridgeXamlTests
 
             Assert.True(firstVm.EspDisplayUsesBridge);
             Assert.False(secondVm.EspDisplayUsesBridge);
+            GC.KeepAlive(first);
         });
     }
 

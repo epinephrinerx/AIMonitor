@@ -202,7 +202,7 @@ public partial class App : System.Windows.Application
         _widgetViewModel.RequestRefresh += async () => await _mainViewModel.RefreshAsync();
         _widgetViewModel.RequestQuit += ShutdownApp;
 
-        // 5b. ESP32 desk display (R-022): same readings as the tray, over USB serial, off unless switched on.
+        // 5b. ESP32 desk display (R-031): same readings as the tray, over serial or a local TCP bridge, off unless switched on.
         _displayPort = new DisplayConnectionPort();
         _displayFeed = new DisplayFeed(_displayPort, SystemClock.Instance);
         _displayFeed.Configure(_settingsSession.Current.EspDisplayEnabled, _settingsSession.Current.EspDisplayFeedPort());

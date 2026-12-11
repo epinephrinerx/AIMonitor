@@ -179,6 +179,183 @@ public sealed class DisplayFeedBridgeTests
         }
     }
 
+    // ---- R13: liveness poll ----
+
+    [Fact]
+    public void Bridge_PollThrows_GoesSearching_AndReopensAfterThreeSeconds_NotBefore()
+    {
+        var scripted = new ScriptedPort();
+        scripted.Add("tcp:7782");
+        using var feed = new DisplayFeed(scripted, _clock);
+        feed.Configure(true, "tcp:7782");
+        feed.Publish(FrameAt);
+        feed.Step();
+        Assert.Equal(DisplayFeedState.Connected, feed.State);
+        var first = scripted.Connections[0];
+
+        first.PollFailure = new IOException("CenterMonitor Bridge closed the connection.");
+        feed.Step();
+
+        Assert.Equal(DisplayFeedState.Searching, feed.State);
+        Assert.Null(feed.ConnectedPort);
+        Assert.True(first.Disposed);
+        Assert.Equal(["tcp:7782"], scripted.Opened);
+
+        _clock.UtcNow = Start.AddSeconds(3) - TimeSpan.FromMilliseconds(1);
+        feed.Step();
+        Assert.Single(scripted.Opened);
+
+        _clock.UtcNow = Start.AddSeconds(3);
+        feed.Step();
+        Assert.Equal(2, scripted.Opened.Count);
+        Assert.Equal(DisplayFeedState.Connected, feed.State);
+    }
+
+    [Fact]
+    public void ComMode_NeverPollsAfterTheHandshake()
+    {
+        var scripted = new ScriptedPort();
+        scripted.Add("COM5");
+        using var feed = new DisplayFeed(scripted, _clock);
+        feed.Configure(true, "COM5");
+        feed.Publish(FrameAt);
+        feed.Step();
+        var connection = scripted.Connections[0];
+        var readsAfterHandshake = connection.Reads.Count;
+
+        connection.PollFailure = new IOException("would be noticed if polled");
+        feed.Step();
+        _clock.UtcNow = Start.AddSeconds(5);
+        feed.Step();
+
+        Assert.Equal(DisplayFeedState.Connected, feed.State);
+        Assert.Equal(readsAfterHandshake, connection.Reads.Count);
+        Assert.DoesNotContain(TimeSpan.Zero, connection.Reads);
+    }
+
+    [Fact]
+    public void Bridge_ALineReturnedByThePoll_IsIgnored()
+    {
+        var scripted = new ScriptedPort();
+        scripted.Add("tcp:7782");
+        using var feed = new DisplayFeed(scripted, _clock);
+        feed.Configure(true, "tcp:7782");
+        feed.Publish(FrameAt);
+        feed.Step();
+        var connection = scripted.Connections[0];
+        var writes = connection.Written.Count;
+
+        connection.Pending.Enqueue("ok");
+        feed.Step();
+
+        Assert.Equal(DisplayFeedState.Connected, feed.State);
+        Assert.Equal(writes, connection.Written.Count);
+        Assert.Contains(TimeSpan.Zero, connection.Reads);
+    }
+
+    [Fact]
+    public void WriteFailure_ThatReconfiguresTheFeed_KeepsTheImmediateRetryOfTheNewSetting()
+    {
+        // R9 on the write path: WriteLine calls Configure(true, "tcp:7782") and then throws.
+        var scripted = new ScriptedPort();
+        scripted.Add("COM5");
+        scripted.Add("tcp:7782");
+        DisplayFeed? feed = null;
+        feed = new DisplayFeed(scripted, _clock);
+        using (feed)
+        {
+            feed.Configure(true, "COM5");
+            feed.Publish(FrameAt);
+            feed.Step();
+            Assert.Equal("COM5", feed.ConnectedPort);
+
+            scripted.Connections[0].WriteAction = () =>
+            {
+                feed.Configure(true, "tcp:7782");
+                throw new IOException("Cable pulled.");
+            };
+            _clock.UtcNow = Start.AddSeconds(30);
+            feed.Step();
+            Assert.DoesNotContain("tcp:7782", scripted.Opened);
+
+            feed.Step();
+
+            Assert.Contains("tcp:7782", scripted.Opened);
+            Assert.Equal("tcp:7782", feed.ConnectedPort);
+        }
+    }
+
+    private sealed class ScriptedPort : ISerialDisplayPort
+    {
+        private readonly HashSet<string> _names = new(StringComparer.OrdinalIgnoreCase);
+
+        public List<string> Opened { get; } = [];
+
+        public List<ScriptedConnection> Connections { get; } = [];
+
+        public void Add(string name) => _names.Add(name);
+
+        public IReadOnlyList<string> GetPortNames() => _names.ToList();
+
+        public ISerialDisplayConnection Open(string portName)
+        {
+            Opened.Add(portName);
+            if (!_names.Contains(portName))
+            {
+                throw new IOException("No such port.");
+            }
+
+            var connection = new ScriptedConnection(portName);
+            Connections.Add(connection);
+            return connection;
+        }
+    }
+
+    private sealed class ScriptedConnection(string portName) : ISerialDisplayConnection
+    {
+        public bool Disposed { get; private set; }
+
+        public string PortName => portName;
+
+        public Queue<string> Pending { get; } = new();
+
+        public List<string> Written { get; } = [];
+
+        public List<TimeSpan> Reads { get; } = [];
+
+        /// <summary>Thrown by ReadLine(TimeSpan.Zero) (the liveness poll) while set.</summary>
+        public Exception? PollFailure { get; set; }
+
+        /// <summary>Runs on every write after the handshake while set.</summary>
+        public Action? WriteAction { get; set; }
+
+        public void WriteLine(string line)
+        {
+            if (line == DisplayFeed.PingLine)
+            {
+                Written.Add(line);
+                Pending.Enqueue(Pong);
+                return;
+            }
+
+            WriteAction?.Invoke();
+            Written.Add(line);
+        }
+
+        public string? ReadLine(TimeSpan timeout)
+        {
+            Reads.Add(timeout);
+            if (timeout == TimeSpan.Zero && PollFailure is not null)
+            {
+                throw PollFailure;
+            }
+
+            return Pending.Count > 0 ? Pending.Dequeue() : null;
+        }
+
+        public void Dispose() => Disposed = true;
+    }
+
     private sealed class ReconfiguringPort(ISerialDisplayPort inner, Action onComOpen) : ISerialDisplayPort
     {
         public List<string> Attempts { get; } = [];

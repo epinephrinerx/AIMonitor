@@ -16,10 +16,10 @@ public enum DisplayFeedState
 }
 
 /// <summary>
-/// Keeps an ESP32 desk display fed with the latest quota frame over USB serial (R-022).
+/// Keeps an ESP32 desk display fed with the latest quota frame over USB serial or a local TCP bridge (R-031).
 /// <list type="bullet">
 /// <item>Only talks to a port whose device answers <c>ping</c> with <c>pong aimonitor-cyd 1</c>, so frames never go to
-/// some other serial device.</item>
+/// some other device.</item>
 /// <item>Sends a new frame as soon as one is published, and resends the latest one every
 /// <see cref="HeartbeatInterval"/> so the display can tell a quiet PC from a gone one. Each send rebuilds the frame
 /// for the current instant, so the display's clock never steps back.</item>
@@ -99,8 +99,8 @@ public sealed class DisplayFeed : IDisposable
     }
 
     /// <summary>
-    /// Applies the Settings choice. <paramref name="portName"/> is a port such as "COM5" or <see cref="AutoPort"/>
-    /// to try every port. A change of port drops the current connection and searches again straight away.
+    /// Applies the Settings choice. <paramref name="portName"/> is a serial port such as "COM5" or <see cref="AutoPort"/>
+    /// to try every serial port, or a local TCP bridge endpoint. A change drops the current connection and searches again.
     /// </summary>
     public void Configure(bool enabled, string? portName)
     {
@@ -214,11 +214,13 @@ public sealed class DisplayFeed : IDisposable
 
         if (frame is null)
         {
+            PollBridgeLiveness(now, portSetting);
             return;
         }
 
         if (!dirty && _lastSent is DateTimeOffset last && now - last < HeartbeatInterval)
         {
+            PollBridgeLiveness(now, portSetting);
             return;
         }
 
@@ -253,6 +255,20 @@ public sealed class DisplayFeed : IDisposable
             {
                 SetRetryAttempt(now, portSetting);
             }
+        }
+    }
+
+    private void PollBridgeLiveness(DateTimeOffset now, string portSetting)
+    {
+        if (_connection is null || !BridgeEndpoint.TryParse(portSetting, out _)) return;
+        try
+        {
+            _connection.ReadLine(TimeSpan.Zero);
+        }
+        catch (Exception)
+        {
+            CloseConnection(DisplayFeedState.Searching);
+            SetRetryAttempt(now, portSetting);
         }
     }
 
