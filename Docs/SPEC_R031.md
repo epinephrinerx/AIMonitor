@@ -262,3 +262,34 @@ Integrator = Claude Opus 5.5.
   the second dialog shows COM checked and its view model stays COM, and the first view model stays bridge.
 - **R12.** `BridgeEndpoint.TryParse` must leave `port = 0` whenever it returns false, including in-range-length digits
   out of range (`"tcp:65536"`) — already required by S2; the code returned false with `port = 65536`.
+
+## Review decisions (2026-12-11) — Reviewer1 (Codex GPT-6-Sol), Reviewer2 (Fable 5.2), Inspector B (agy Gemini-4-Neon)
+
+- **R13 (Reviewer2 F1, major) bridge liveness.** Requirement R-031 says a dropped bridge is retried every 3 s and the
+  owner check expects reconnect within about 3 s; S3 only noticed a close at the next write (up to 30 s heartbeat).
+  In `DisplayFeed.Step()`, when connected, the port setting is a bridge name (`BridgeEndpoint.TryParse`) and no send is
+  due in this step, call `_connection.ReadLine(TimeSpan.Zero)` once (any line read is ignored). If it throws, close the
+  connection (state `Searching`) and schedule the retry with `RetryDelay` through the R9 guard. Serial ports are never
+  polled this way. With the 1 s loop tick, a closed bridge is noticed within about 1 s and retried 3 s later.
+  Tests: fake connection in bridge mode whose `ReadLine(TimeSpan.Zero)` throws after the handshake → next `Step()`
+  without a due frame gives `Searching`, `Open` again at +3 s not before; COM mode never calls `ReadLine` after the
+  handshake; a line returned by the poll is ignored (state stays `Connected`, no extra write); loopback end-to-end:
+  feed connected through `DisplayConnectionPort`, server closes the accepted socket, within 2 s of `Step()` calls
+  (fake clock advanced 1 s per call) the state is `Searching`.
+- **R14 (Reviewer1 REV1).** `DisplayConnectionPort.Open(null)` passes `null` to the wrapped serial port unchanged (no
+  `NullReferenceException` from the wrapper). Test with the serial fake.
+- **R15 (Reviewer2 F5).** In `BridgeConnection.ReadLine`, `Socket.Poll` is inside the same `SocketException` → `IOException`
+  wrapping as `Receive`.
+- **R16 (documents).** `README.md` ESP32 section: one line saying the readings can also go to the CenterMonitor Bridge on
+  127.0.0.1 (Settings › ESP32 desk display › Connection), default port 7782 (S7, both reviewers). `Docs/ARCHITECTURE.md`:
+  keep the serial write timeout 1 s next to the new bridge figures (F4). Update comments that still say the feed is
+  serial-only (`DisplayFeed.cs` class summary and `Configure`, `AppSettings.EspDisplayEnabled`, `App.xaml.cs` 5b).
+- **Accepted risk (Reviewer2 F3).** With no bridge listening, a connect attempt can take the full 2 s on Windows, and
+  quitting during that attempt can delay exit by up to about 2 s. Not a hang; kept as is.
+- **Tests (Inspector B):** add or fix as in the stage B report items 1–7: R9 on the write-failure path; forced RST
+  (`LingerOption(true, 0)`) → `IOException` with inner `SocketException` for `ReadLine` and `WriteLine`; one total
+  `ReadLine` deadline with bytes trickling in; a valid 60,000-byte line is read; isolate each `CanExecuteChanged`
+  check; `HasBridgePortError` raised and error hidden when `EspDisplayEnabled` toggles; no `IsComPortEnabled` assert on a
+  false→false transition; `GC.KeepAlive(first)` in the R11 regression test; `Stopwatch` instead of `DateTime.UtcNow`;
+  `NoDelay` on test sockets. The vacuous culture test may stay but must not be counted as proof. Connect timeout,
+  `NoDelay` and `SendTimeout` stay untested (accepted).
