@@ -248,3 +248,17 @@ Owner accepts all of them as worded below.
 Writing Owner 2 = Codex GPT-6-Luna (Medium) writes S1–S7 · Test Author = Claude Sonnet 5.5 (Medium) writes S8 + R-tests ·
 Inspector stage B = agy Gemini-4-Neon (Medium) · Reviewer1 = Codex GPT-6-Sol (High) · Reviewer2 = Claude Fable 5.2 (High) ·
 Integrator = Claude Opus 5.5.
+
+## Integration decisions (2026-12-11) — override R1 where they differ
+
+- **R11 (radio grouping, replaces the GroupName part of R1).** The two connection RadioButtons have **no `GroupName`**;
+  they are grouped by sharing the same parent panel. Reason (found at integration): WPF scopes a `GroupName` group by
+  the element's PresentationSource root, which is null both for a dialog not yet shown and for a closed dialog. With
+  TwoWay `IsChecked` bindings, opening a new SettingsDialog while an earlier one is closed but not yet collected
+  unchecks radios across the two and flips the earlier and the new view model (`RadiosAndTextBox_FollowTheViewModel`
+  failed 9/10 runs of its class; 0/5 without `GroupName`). Bindings stay as in R1.
+  Tests: assert both radios have an empty `GroupName` and share one parent; regression test: create, show and close a
+  dialog whose view model is in bridge mode, then (without forcing GC) create and show a second dialog in COM mode —
+  the second dialog shows COM checked and its view model stays COM, and the first view model stays bridge.
+- **R12.** `BridgeEndpoint.TryParse` must leave `port = 0` whenever it returns false, including in-range-length digits
+  out of range (`"tcp:65536"`) — already required by S2; the code returned false with `port = 65536`.
