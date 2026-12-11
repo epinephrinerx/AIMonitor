@@ -1,6 +1,6 @@
 # SPEC R-031 — ESP32 display through CenterMonitor Bridge (TCP)
 
-Requirement: `Requirements.md` R-031. Coding Owner: Claude Opus 5.5. Branch base: `agent/claude-r030-msix`
+Requirement: `Requirements.md` R-031. Coding Owner: Claude Opus 5.5. Read the "Inspector A resolutions" section at the end: it overrides S1–S8. Branch base: `agent/claude-r030-msix`
 (R-030 touches the same `App.xaml.cs` / `SettingsDialog`).
 
 The CenterMonitor Bridge is a separate program on the same PC that listens on a local TCP port (default 7782) and
@@ -177,3 +177,74 @@ within about 3 s with no error dialog; switching back to COM works. Repeat the f
 - D2: The bridge is chosen by a radio button in Settings, not a ComboBox entry, because its port is typed, not
   discovered.
 - D3: An invalid bridge port blocks Save only while its box is enabled; otherwise the previous value is kept.
+
+## Inspector A resolutions (2026-12-11) — these override S1–S8 wherever they differ
+
+Inspector stage A (agy gemini-4-carbon-high, report `.worktrees/logs/r031-inspA.md`) found A-01…A-10; the Coding
+Owner accepts all of them as worded below.
+
+- **R1 (A-01) radio binding.** Add `bool EspDisplayUsesCom { get => !EspDisplayUsesBridge; set => EspDisplayUsesBridge = !value; }`
+  (raising `PropertyChanged` for both names), like `WidgetPagesByService` / `WidgetPagesByQuota`. Both RadioButtons have
+  `GroupName="EspDisplayConnection"`; `EspConnectionComRadio.IsChecked="{Binding EspDisplayUsesCom}"`,
+  `EspConnectionBridgeRadio.IsChecked="{Binding EspDisplayUsesBridge}"`. No converter.
+- **R2 (A-02) peer close and exception types.** `BridgeConnection.WriteLine`: clear the internal unread byte buffer, then
+  while `socket.Poll(0, SelectMode.SelectRead)` receive into a scratch buffer; `Receive` returning 0 marks the connection
+  closed and throws `IOException("CenterMonitor Bridge closed the connection.")`; then send all bytes of `line + "\n"`.
+  Every `SocketException` raised by `ReadLine` or `WriteLine` (drain, receive or send) is wrapped in an `IOException`
+  (inner exception kept). Once marked closed, later `ReadLine`/`WriteLine` throw the same `IOException`.
+  Tests: (a) peer closes → `ReadLine` throws `IOException`, then `WriteLine` on the same connection throws `IOException`;
+  (b) peer closes an idle connection, the test waits 200 ms, then the first `WriteLine` throws `IOException` with no
+  `ReadLine` before it.
+- **R3 (A-03) error visibility.** `EspBridgePortError` depends only on `EspBridgePortText` (stays non-empty for invalid
+  text even while the box is disabled). `HasBridgePortError` = error non-empty **and** `IsBridgePortEnabled`; it drives
+  both the TextBlock `EspBridgePortError` (`Visible` when true, `Collapsed` otherwise, like `IntervalErrorText`) and
+  `SaveCommand`.
+- **R4 (A-04) malformed tcp names.** In `Open(name)`: a name starting with `"tcp:"` (ordinal, case-insensitive) that
+  `BridgeEndpoint.TryParse` rejects throws `ArgumentException` without calling the wrapped serial port. Only names
+  that do not start with `"tcp:"` go to the serial port. Test: `"tcp:localhost:7782"`, `"tcp:0"`, `"tcp:"` throw
+  `ArgumentException` and the serial fake records no `Open`.
+- **R5 (A-05) socket details.**
+  - Socket created with `AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp`; endpoint
+    `new IPEndPoint(IPAddress.Loopback, port)`.
+  - Connect failure throws `IOException` (2 s timeout) or `SocketException` (refused), never `AggregateException`.
+    Test: nothing listening → `ex is IOException or SocketException`.
+  - `ReadLine(timeout)` buffers raw bytes (no `StreamReader`); `timeout` is one total deadline across receives (never
+    pass 0 or a negative value to a blocking call; `timeout <= TimeSpan.Zero` only takes what is already available and
+    returns `null` when no full line is buffered); partial bytes are kept across a timeout; complete lines already
+    buffered are returned before EOF is reported; EOF (including after an unterminated partial line) throws the
+    `IOException` of R2; one trailing `\r` (0x0D) before `\n` is removed; the line is decoded as UTF-8 only once
+    complete (multi-byte characters split across segments decode correctly); an unterminated line longer than
+    65,536 bytes throws `IOException`.
+- **R6 (A-06) UI details.** "Connection" and "Bridge port" are `TextBlock`s with `Style="{StaticResource FieldLabel}"`.
+  `EspBridgePortTextBox` has `MaxLength="5"` and `Width="90"`. Hidden means `Visibility.Collapsed`; `EspBridgeHint` is
+  `Visible` exactly when `EspDisplayUsesBridge`. `SettingsViewModel` constructor signature unchanged.
+  `EspBridgePortText` setter treats `null` as `""`. `PropertyChanged` is raised for a dependent property when its value
+  changes (tests assert only transitions where the value changes). None of the ESP32 properties call the live preview.
+  "Save blocked" means `SaveCommand.CanExecute(null) == false`.
+- **R7 (A-07) JSON and missing tests.** `JsonSettingsStore` uses web (camelCase) names: the keys are
+  `"espDisplayConnection"` and `"espBridgePort"`; a file without `"schemaVersion": 1` is treated as corrupt. Legacy test:
+  valid v1 JSON with `"schemaVersion": 1` and `"espDisplayPort": "COM5"` but without the two new keys loads
+  `EspDisplayPort == "COM5"`, `"com"`, 7782, and creates no `.bak`. Extra tests: `new DisplayConnectionPort(null!)`
+  throws `ArgumentNullException`; `WriteLine` discards stale input (a second line from an earlier segment, and a line
+  the peer sent before `WriteLine`) so the next `ReadLine` returns the reply to the new line; `DisplayFeed.RetryDelay`
+  for `"tcp:7782"`, `"TCP:1"` (3 s) and `"tcp:0"`, `"COM5"`, `"auto"`, `null` (15 s).
+- **R8 (A-08) normalisation.** In COM mode `EspDisplayFeedPort()` returns `NormalizeDisplayPort(EspDisplayPort)` (never
+  null, never `"tcp:…"`). `BridgeEndpoint.DisplayName(port)` throws `ArgumentOutOfRangeException` for an invalid port,
+  invariant culture.
+- **R9 (A-09) concurrent Configure.** When `TryConnect` or `WriteLine` fails in `Step()`, set
+  `_nextAttempt = now + RetryDelay(portSetting)` inside `lock (_gate)` only if `_enabled` is still true and `_portSetting`
+  still equals `portSetting` (ordinal ignore-case); otherwise leave the `DateTimeOffset.MinValue` that `Configure` set.
+  Test: with a fake whose `Open` calls `Configure(true, "tcp:7782")` before throwing for `"COM5"`, the next `Step()` at
+  the same fake time tries `"tcp:7782"` at once.
+- **R10 (A-10) documents.** `Docs/PRIVACY.md`: new `Last updated` date; the ESP32 section says that in both the
+  installer and Microsoft Store copies, choosing CenterMonitor Bridge sends the same lines over TCP to 127.0.0.1 on the
+  chosen port (this PC only, never the network, no TLS or login). `Docs/STORE_SUBMISSION.md` §7 (`runFullTrust`
+  justification): "a user-selected USB serial (COM) port or a local TCP port on 127.0.0.1 (CenterMonitor Bridge)"; §6
+  unchanged. `Docs/ARCHITECTURE.md` external dependencies row for the ESP32 display: add the optional `127.0.0.1:<port>`
+  TCP transport (connect timeout 2 s, send timeout 1 s, retry 3 s).
+
+## Roster for this phase (Docs/AI_WORKFLOW.md §1, 2026-12-11)
+
+Writing Owner 2 = Codex GPT-6-Luna (Medium) writes S1–S7 · Test Author = Claude Sonnet 5.5 (Medium) writes S8 + R-tests ·
+Inspector stage B = agy Gemini-4-Neon (Medium) · Reviewer1 = Codex GPT-6-Sol (High) · Reviewer2 = Claude Fable 5.2 (High) ·
+Integrator = Claude Opus 5.5.
