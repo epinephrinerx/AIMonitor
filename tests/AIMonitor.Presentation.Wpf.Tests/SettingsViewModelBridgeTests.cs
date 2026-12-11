@@ -113,15 +113,43 @@ public sealed class SettingsViewModelBridgeTests
     }
 
     [Fact]
-    public void ChangingTheCheckBox_RaisesTheEnableProperties()
+    public void ChangingTheCheckBox_InComMode_RaisesIsComPortEnabled()
+    {
+        var (vm, _, _, _) = Create();
+        var raised = Watch(vm);
+
+        vm.EspDisplayEnabled = true;
+
+        Assert.Contains(nameof(SettingsViewModel.IsComPortEnabled), raised);
+    }
+
+    [Fact]
+    public void ChangingTheCheckBox_InBridgeMode_RaisesIsBridgePortEnabled()
     {
         var (vm, _, _, _) = Create(new AppSettings { EspDisplayConnection = "bridge" });
         var raised = Watch(vm);
 
         vm.EspDisplayEnabled = true;
 
-        Assert.Contains(nameof(SettingsViewModel.IsComPortEnabled), raised);
         Assert.Contains(nameof(SettingsViewModel.IsBridgePortEnabled), raised);
+    }
+
+    [Fact]
+    public void TogglingTheCheckBox_InBridgeModeWithInvalidText_RaisesHasBridgePortError()
+    {
+        var (vm, _, _, _) = Create(new AppSettings { EspDisplayConnection = "bridge" });
+        vm.EspBridgePortText = "abc";
+        Assert.False(vm.HasBridgePortError);
+        var raised = Watch(vm);
+
+        vm.EspDisplayEnabled = true;
+        Assert.True(vm.HasBridgePortError);
+        Assert.Contains(nameof(SettingsViewModel.HasBridgePortError), raised);
+
+        raised.Clear();
+        vm.EspDisplayEnabled = false;
+        Assert.False(vm.HasBridgePortError);
+        Assert.Contains(nameof(SettingsViewModel.HasBridgePortError), raised);
     }
 
     [Fact]
@@ -213,25 +241,35 @@ public sealed class SettingsViewModelBridgeTests
         vm.EspBridgePortText = "abc";
         Assert.True(vm.SaveCommand.CanExecute(null));
 
-        vm.EspDisplayEnabled = true;
-        vm.EspDisplayUsesBridge = true;
-
-        Assert.False(vm.SaveCommand.CanExecute(null));
-        Assert.True(changed > 0);
+        vm.EspDisplayEnabled = true; // COM mode: still not blocked
+        Assert.True(vm.SaveCommand.CanExecute(null));
 
         var before = changed;
+        vm.EspDisplayUsesBridge = true;
+        Assert.False(vm.SaveCommand.CanExecute(null));
+        Assert.True(changed > before);
+
+        before = changed;
         vm.EspBridgePortText = "7782";
         Assert.True(vm.SaveCommand.CanExecute(null));
         Assert.True(changed > before);
 
         before = changed;
         vm.EspBridgePortText = "x";
+        Assert.False(vm.SaveCommand.CanExecute(null));
+        Assert.True(changed > before);
+
+        before = changed;
         vm.EspDisplayUsesBridge = false;
         Assert.True(vm.SaveCommand.CanExecute(null));
         Assert.True(changed > before);
 
         before = changed;
         vm.EspDisplayUsesBridge = true;
+        Assert.False(vm.SaveCommand.CanExecute(null));
+        Assert.True(changed > before);
+
+        before = changed;
         vm.EspDisplayEnabled = false;
         Assert.True(vm.SaveCommand.CanExecute(null));
         Assert.True(changed > before);

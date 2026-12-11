@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -44,6 +45,7 @@ public sealed class DisplayConnectionPortTests : IDisposable
         _cleanup.Add(client);
         Assert.True(accept.Wait(Wait), "The listener never accepted the connection.");
         var server = accept.Result;
+        server.NoDelay = true;
         _cleanup.Add(server);
         return (client, server);
     }
@@ -158,7 +160,9 @@ public sealed class DisplayConnectionPortTests : IDisposable
         var accept = _listener.AcceptTcpClientAsync();
 
         using var connection = CreatePort().Open(name);
-        _cleanup.Add(await accept.WaitAsync(Wait));
+        var accepted = await accept.WaitAsync(Wait);
+        accepted.NoDelay = true;
+        _cleanup.Add(accepted);
 
         Assert.Equal(name, connection.PortName);
         Assert.Empty(_serial.Opened);
@@ -279,12 +283,12 @@ public sealed class DisplayConnectionPortTests : IDisposable
     public void ReadLine_NothingArrives_ReturnsNullAfterTheTimeout()
     {
         var (client, _) = Connect();
-        var started = DateTime.UtcNow;
+        var stopwatch = Stopwatch.StartNew();
 
         var line = client.ReadLine(TimeSpan.FromMilliseconds(200));
 
         Assert.Null(line);
-        Assert.True(DateTime.UtcNow - started >= TimeSpan.FromMilliseconds(150));
+        Assert.True(stopwatch.Elapsed >= TimeSpan.FromMilliseconds(150));
     }
 
     [Fact]
@@ -464,6 +468,7 @@ public sealed class DisplayConnectionPortTests : IDisposable
         var serverTask = Task.Run(() =>
         {
             using var server = _listener.AcceptTcpClient();
+            server.NoDelay = true;
             var stream = server.GetStream();
             var reader = new StreamReader(stream, new UTF8Encoding(false));
             stream.ReadTimeout = 5000;
@@ -485,5 +490,162 @@ public sealed class DisplayConnectionPortTests : IDisposable
         Assert.Equal(DisplayFeedState.Connected, feed.State);
         Assert.Equal(BridgeName, feed.ConnectedPort);
         Assert.Equal([DisplayFeed.PingLine, "frame-1"], serverLines);
+    }
+
+    // ---- R14, R13, stage B items ----
+
+    [Fact]
+    public void Open_NullName_ReachesTheWrappedSerialPortUnchanged()
+    {
+        var recording = new RecordingPort();
+
+        var ex = Record.Exception(() => new DisplayConnectionPort(recording).Open(null!));
+
+        Assert.IsType<InvalidOperationException>(ex);
+        Assert.Equal(1, recording.Calls);
+        Assert.Null(recording.Received);
+    }
+
+    [Fact]
+    public async Task ForcedReset_ReadLineThrowsIOException_WithSocketExceptionInside()
+    {
+        var (client, server) = Connect();
+        server.Client.LingerState = new LingerOption(true, 0);
+        server.Close();
+
+        IOException? caught = null;
+        var stopwatch = Stopwatch.StartNew();
+        while (caught is null && stopwatch.Elapsed < TimeSpan.FromSeconds(1))
+        {
+            try
+            {
+                client.ReadLine(TimeSpan.FromMilliseconds(50));
+            }
+            catch (IOException ex)
+            {
+                caught = ex;
+            }
+
+            await Task.Delay(20);
+        }
+
+        Assert.NotNull(caught);
+        Assert.IsType<SocketException>(caught!.InnerException);
+    }
+
+    [Fact]
+    public async Task ForcedReset_WriteLineThrowsIOException_WithSocketExceptionInside()
+    {
+        var (client, server) = Connect();
+        server.Client.LingerState = new LingerOption(true, 0);
+        server.Close();
+
+        IOException? caught = null;
+        var stopwatch = Stopwatch.StartNew();
+        while (caught is null && stopwatch.Elapsed < TimeSpan.FromSeconds(1))
+        {
+            await Task.Delay(50);
+            try
+            {
+                client.WriteLine("ping");
+            }
+            catch (IOException ex)
+            {
+                caught = ex;
+            }
+        }
+
+        Assert.NotNull(caught);
+        Assert.IsType<SocketException>(caught!.InnerException);
+    }
+
+    [Fact]
+    public async Task ReadLine_TimeoutIsOneTotalDeadline_EvenWhileBytesKeepTrickling()
+    {
+        var (client, server) = Connect();
+        var trickle = Task.Run(async () =>
+        {
+            for (var i = 0; i < 15; i++)
+            {
+                try { Send(server, "a"); } catch (IOException) { return; }
+                await Task.Delay(80);
+            }
+        });
+        var stopwatch = Stopwatch.StartNew();
+
+        var line = client.ReadLine(TimeSpan.FromMilliseconds(250));
+
+        var elapsed = stopwatch.Elapsed;
+        Assert.Null(line);
+        Assert.True(elapsed < TimeSpan.FromMilliseconds(600), $"ReadLine took {elapsed}.");
+        await trickle.WaitAsync(Wait);
+    }
+
+    [Fact]
+    public async Task ReadLine_ValidLineOf60000Bytes_IsReadBackIntact()
+    {
+        var (client, server) = Connect();
+        var payload = new string('a', 30_000) + new string('b', 30_000);
+        var sender = Task.Run(() => Send(server, payload + "\n"));
+
+        var line = client.ReadLine(Wait);
+
+        Assert.Equal(payload, line);
+        await sender.WaitAsync(Wait);
+    }
+
+    [Fact]
+    public async Task Bridge_ClosedByThePeer_IsNoticedByTheFeedWithoutAWrite()
+    {
+        // R13: feed connected through the real port; the server closes; the feed's poll notices within 2 steps.
+        var clock = new FakeClock(new DateTimeOffset(2026, 12, 11, 8, 0, 0, TimeSpan.Zero));
+        using var feed = new DisplayFeed(CreatePort(), clock);
+        var serverTask = Task.Run(() =>
+        {
+            using var server = _listener.AcceptTcpClient();
+            server.NoDelay = true;
+            var stream = server.GetStream();
+            var reader = new StreamReader(stream, new UTF8Encoding(false));
+            for (var i = 0; i < 2; i++)
+            {
+                var line = reader.ReadLine()!;
+                var reply = line == DisplayFeed.PingLine ? DisplayFeed.ExpectedPong + "\r\n" : "ok\r\n";
+                var bytes = Encoding.UTF8.GetBytes(reply);
+                stream.Write(bytes, 0, bytes.Length);
+            }
+        });
+        feed.Configure(true, BridgeName);
+        feed.Publish(_ => "frame-1");
+
+        feed.Step();
+        await serverTask.WaitAsync(Wait);
+        Assert.Equal(DisplayFeedState.Connected, feed.State);
+
+        var state = feed.State;
+        for (var i = 0; i < 2 && state != DisplayFeedState.Searching; i++)
+        {
+            await Task.Delay(200);
+            clock.UtcNow = clock.UtcNow.AddSeconds(1);
+            feed.Step();
+            state = feed.State;
+        }
+
+        Assert.Equal(DisplayFeedState.Searching, state);
+    }
+
+    private sealed class RecordingPort : ISerialDisplayPort
+    {
+        public int Calls { get; private set; }
+
+        public string? Received { get; private set; } = "unset";
+
+        public IReadOnlyList<string> GetPortNames() => [];
+
+        public ISerialDisplayConnection Open(string portName)
+        {
+            Calls++;
+            Received = portName;
+            throw new InvalidOperationException("sentinel");
+        }
     }
 }
