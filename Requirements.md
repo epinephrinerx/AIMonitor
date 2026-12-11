@@ -359,7 +359,7 @@ permissions และ error propagation ของ OpenAI/Gemini เทียบ�
 
 | | |
 |---|---|
-| สถานะ | 🔨 กำลังทำ (รับรอง 2026-12-09: "ทำงานต่อครับ") |
+| สถานะ | 🧪 รอตรวจรับ (รับรอง 2026-12-09: "ทำงานต่อครับ" · ส่งตรวจ 2026-12-11) |
 | วันที่ | 2026-12-08 |
 | แตะส่วนไหน | `AppSettings` (โหมดการเชื่อมต่อ + พอร์ต bridge) · `SettingsDialog` ส่วนจอ ESP32 · `DisplayFeed` (รอบลองใหม่ของ bridge) · ตัวเชื่อมต่อ TCP ใหม่ใน Infrastructure/Display · `App.xaml.cs` · tooltip/สถานะจอ · `Docs/PRIVACY.md` |
 | เกี่ยวกับ | [[R-022]] (protocol serial เดิม) · [[R-029]] (หน้าจอตั้งค่าจอ ESP32) · [[R-030]] (ทำบน branch เดียวกันเพราะแตะ `App.xaml.cs`/`SettingsDialog`) · แบบอย่าง R-MINI-011 ใน AIMonitorMini |
@@ -383,12 +383,15 @@ permissions และ error propagation ของ OpenAI/Gemini เทียบ�
 - ไม่เปลี่ยน protocol หรือรูปแบบข้อมูลที่ส่ง
 
 **ตรวจรับเมื่อ:**
-- [ ] เลือก bridge และพอร์ตใน Settings แล้วค่าอยู่รอดหลังเปิดแอปใหม่ (เทสต์ save/load)
-- [ ] พอร์ตผิด (0, 70000, ตัวอักษร) ถูกปฏิเสธพร้อมข้อความ และไม่ถูกบันทึก (เทสต์)
-- [ ] ตัวเชื่อมต่อไม่ต่อไป host อื่นนอกจาก 127.0.0.1 (เทสต์)
+- [x] เลือก bridge และพอร์ตใน Settings แล้วค่าอยู่รอดหลังเปิดแอปใหม่ (เทสต์ save/load) — `JsonSettingsStoreBridgeTests`, `SettingsViewModelBridgeTests` ผ่าน 2026-12-11
+- [x] พอร์ตผิด (0, 70000, ตัวอักษร) ถูกปฏิเสธพร้อมข้อความ และไม่ถูกบันทึก (เทสต์) — `BridgeEndpointTests`, `SettingsViewModelBridgeTests`, `SettingsDialogBridgeXamlTests` ผ่าน 2026-12-11
+- [x] ตัวเชื่อมต่อไม่ต่อไป host อื่นนอกจาก 127.0.0.1 (เทสต์) — `DisplayConnectionPortTests.Open_ConnectsToIpv4Loopback` ผ่าน 2026-12-11
 - [ ] ต่อ bridge จริงแล้วจอแสดงข้อมูลเหมือนผ่าน COM (คุณตรวจ)
 - [ ] ปิด bridge แล้วเปิดใหม่ แอปต่อเองภายในราว 3 s โดยไม่มี error รบกวน (คุณตรวจ)
 - [ ] สลับกลับเป็น COM แล้วทำงานเหมือนเดิม (คุณตรวจ)
+
+
+หมายเหตุ 2026-12-11: ทดสอบอัตโนมัติผ่านทั้งหมด (Domain 344 · Application 453 · Infrastructure 1,743 · WPF 1,316) บน `agent/claude-r030-msix` 9335fea · เมื่อ bridge ถูกปิด แอปรู้ภายในราว 1 s (SPEC_R031 R13) แล้วลองใหม่หลัง 3 s รวมราว 4 s
 
 ## R-030 · ออก AIMonitor ใน Microsoft Store แบบ MSIX
 
