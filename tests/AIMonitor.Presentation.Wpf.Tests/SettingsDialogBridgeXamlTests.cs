@@ -68,8 +68,10 @@ public sealed class SettingsDialogBridgeXamlTests
 
             Assert.Equal("USB serial port", com.Content);
             Assert.Equal("CenterMonitor Bridge (TCP on this PC)", bridge.Content);
-            Assert.Equal("EspDisplayConnection", com.GroupName);
-            Assert.Equal("EspDisplayConnection", bridge.GroupName);
+            Assert.True(string.IsNullOrEmpty(com.GroupName));
+            Assert.True(string.IsNullOrEmpty(bridge.GroupName));
+            Assert.NotNull(com.Parent);
+            Assert.Same(com.Parent, bridge.Parent);
             Assert.Equal("EspDisplayUsesCom", BindingPath(com, ToggleButton.IsCheckedProperty));
             Assert.Equal("EspDisplayUsesBridge", BindingPath(bridge, ToggleButton.IsCheckedProperty));
             Assert.Equal("EspDisplayEnabled", BindingPath(com, UIElement.IsEnabledProperty));
@@ -216,6 +218,40 @@ public sealed class SettingsDialogBridgeXamlTests
 
             com.IsChecked = true;
             Assert.False(vm.EspDisplayUsesBridge);
+        });
+    }
+
+    [Fact]
+    public void SecondDialog_InComMode_IsNotAffectedByAClosedDialogInBridgeMode()
+    {
+        // R11: no GroupName, so a closed (not yet collected) dialog cannot uncheck radios in the next dialog.
+        WpfTestHost.Run(() =>
+        {
+            var firstSettings = new AppSettings { EspDisplayEnabled = true, EspDisplayConnection = "bridge" };
+            using var firstSession = new SettingsSession(new StoreFake(firstSettings), firstSettings);
+            var firstVm = new SettingsViewModel(firstSession, new RegistrarFake(), _ => { }, serialPortNames: ["COM3"]);
+            var first = new SettingsDialog(firstVm);
+            using (WpfTestHost.ShowOffscreen(first))
+            {
+                Assert.True(firstVm.EspDisplayUsesBridge);
+            }
+
+            first.Close();
+
+            var secondSettings = new AppSettings { EspDisplayEnabled = true, EspDisplayConnection = "com" };
+            using var secondSession = new SettingsSession(new StoreFake(secondSettings), secondSettings);
+            var secondVm = new SettingsViewModel(secondSession, new RegistrarFake(), _ => { }, serialPortNames: ["COM3"]);
+            var second = new SettingsDialog(secondVm);
+            using (WpfTestHost.ShowOffscreen(second))
+            {
+                Assert.True(Find<RadioButton>(second, "EspConnectionComRadio").IsChecked);
+                Assert.False(Find<RadioButton>(second, "EspConnectionBridgeRadio").IsChecked);
+                Assert.False(secondVm.EspDisplayUsesBridge);
+                Assert.True(secondVm.EspDisplayUsesCom);
+            }
+
+            Assert.True(firstVm.EspDisplayUsesBridge);
+            Assert.False(secondVm.EspDisplayUsesBridge);
         });
     }
 
