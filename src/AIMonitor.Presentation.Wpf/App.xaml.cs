@@ -51,7 +51,7 @@ public partial class App : System.Windows.Application
     private DispatcherTimer? _refreshTimer;
     private UpdateCoordinator? _updateCoordinator;
     private CachedAgentUsageSource? _agentUsageSource;
-    private SerialPortDisplayPort? _displayPort;
+    private DisplayConnectionPort? _displayPort;
     private DisplayFeed? _displayFeed;
     private DisplayReadingsSink? _displaySink;
     private AppSettings? _lastSettings;
@@ -203,9 +203,9 @@ public partial class App : System.Windows.Application
         _widgetViewModel.RequestQuit += ShutdownApp;
 
         // 5b. ESP32 desk display (R-022): same readings as the tray, over USB serial, off unless switched on.
-        _displayPort = new SerialPortDisplayPort();
+        _displayPort = new DisplayConnectionPort();
         _displayFeed = new DisplayFeed(_displayPort, SystemClock.Instance);
-        _displayFeed.Configure(_settingsSession.Current.EspDisplayEnabled, _settingsSession.Current.EspDisplayPort);
+        _displayFeed.Configure(_settingsSession.Current.EspDisplayEnabled, _settingsSession.Current.EspDisplayFeedPort());
         _lastSettings = _settingsSession.Current;
         _displayFeed.Start();
         _displaySink = new DisplayReadingsSink(
@@ -324,7 +324,7 @@ public partial class App : System.Windows.Application
     private void OnSettingsChanged(AppSettings settings)
     {
         // Thread-safe: only records the choice and wakes the feed's own loop.
-        _displayFeed?.Configure(settings.EspDisplayEnabled, settings.EspDisplayPort);
+        _displayFeed?.Configure(settings.EspDisplayEnabled, settings.EspDisplayFeedPort());
         Dispatcher.InvokeAsync(() =>
         {
             // R-029: the sink compares with what it already sends and republishes only on a real change.

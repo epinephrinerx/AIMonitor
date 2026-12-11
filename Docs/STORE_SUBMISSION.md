@@ -72,7 +72,7 @@ and registry write virtualization (`desktop6:FileSystemWriteVirtualization` / `R
 > AIMonitor is a desktop WPF application that must run as a full-trust process. It reads (read-only) the sign-in files
 > that the user's own AI command-line tools already keep in the user profile (for example ~/.claude and ~/.codex), starts
 > those tools (codex, agy, opencode, ccusage) to read usage figures, and writes to a user-selected USB serial (COM) port
-> for the optional ESP32 desk display. These actions are not possible inside an AppContainer. Nothing is sent to the
+> or a local TCP port on 127.0.0.1 (CenterMonitor Bridge) for the optional ESP32 desk display. These actions are not possible inside an AppContainer. Nothing is sent to the
 > developer. The app has no telemetry, and the Store copy never contacts GitHub or updates itself. See the privacy policy.
 
 `unvirtualizedResources` (and write virtualization disabled):

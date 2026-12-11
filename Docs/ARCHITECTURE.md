@@ -329,7 +329,7 @@ migration ภายในไฟล์เดียวกัน แยกจาก
 | OpenAI Admin API | Spend/budget/history เมื่อไม่มี Codex OAuth (PAR-010) | HTTPS timeout มาตรฐานของ HTTP client; ไม่ retry อัตโนมัติ | Provider OpenAI (API mode) แสดง error/`Limited` ตามสิทธิ์ของ key |
 | Gemini Cloud Monitoring API + ADC/service account | Request counts ของ Gemini (PAR-011, PAR-012) | HTTPS timeout มาตรฐาน; ตรวจครบทุก credential candidate ก่อนสรุป `Limited` | Provider Gemini แสดง error/`Limited` พร้อม source ของ credential ที่ใช้ |
 | GitHub Releases API | ตรวจเวอร์ชันล่าสุดแบบ read-only (PAR-033) | HTTPS timeout มาตรฐาน; ไม่ retry อัตโนมัติ | แสดง "ตรวจสอบไม่สำเร็จ" เท่านั้น ไม่กระทบการทำงานหลักของแอป |
-| ESP32 desk display (USB serial, `System.IO.Ports`) | ส่ง tray readings ไปจอภายนอก (R-022) ปิดเป็นค่าเริ่มต้น | handshake `ping`/`pong aimonitor-cyd 1` รอ 1.5 s ต่อพอร์ต; write timeout 1 s; retry ทุก 15 s; heartbeat 30 s | จอแสดง "no update" เท่านั้น แอปไม่ค้างและไม่แสดง error |
+| ESP32 desk display (USB serial, `System.IO.Ports`; optional local bridge TCP) | ส่ง tray readings ไปจอภายนอก (R-022) ปิดเป็นค่าเริ่มต้น | handshake `ping`/`pong aimonitor-cyd 1` รอ 1.5 s ต่อพอร์ต; serial retry 15 s; bridge `127.0.0.1:<port>` connect timeout 2 s, send timeout 1 s, retry 3 s; heartbeat 30 s | จอแสดง "no update" เท่านั้น แอปไม่ค้างและไม่แสดง error |
 
 สำหรับ Codex/OpenAI integration ให้ยึดเอกสารทางการปัจจุบันของ OpenAI เป็นหลักเมื่อ contract เปลี่ยน
 **Codex App Server capability ที่ใช้ external token ผ่าน `chatgptAuthTokens`/access token ทาง stdin

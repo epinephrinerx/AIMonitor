@@ -1,6 +1,6 @@
 # AIMonitor Privacy Policy
 
-Last updated: 2026-12-04 · Applies to AIMonitor 2.1.0 and later, from Microsoft Store, the Inno Setup installer or the portable build.
+Last updated: 2026-12-11 · Applies to AIMonitor 2.1.0 and later, from Microsoft Store, the Inno Setup installer or the portable build.
 
 AIMonitor is a Windows desktop app that shows how much of your AI services' usage limits you have used. It has no
 server of its own. **Nothing about you or your usage is sent to the developer, and the app contains no telemetry,
@@ -69,6 +69,8 @@ delete the folder above to remove your settings.
 
 If you switch it on and pick a COM port, AIMonitor writes one text line at a time to that port: service names, window
 names, percentages, severity, reset times and stale, error or lock status. Never your account, e-mail or credentials.
+In both the installer and Microsoft Store copies, choosing CenterMonitor Bridge sends the same lines over TCP to
+127.0.0.1 on the chosen port (this PC only, never the network, with no TLS or login).
 
 ## Children, sharing and selling
 

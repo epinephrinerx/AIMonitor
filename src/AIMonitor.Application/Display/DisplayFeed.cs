@@ -8,7 +8,7 @@ public enum DisplayFeedState
     /// <summary>Switched off in Settings: no port is open or probed.</summary>
     Off,
 
-    /// <summary>Switched on but no display answered yet; the feed retries every <see cref="DisplayFeed.RetryInterval"/>.</summary>
+    /// <summary>Switched on but no display answered yet; the feed retries after its transport-specific delay.</summary>
     Searching,
 
     /// <summary>A display answered the handshake and receives frames.</summary>
@@ -36,6 +36,9 @@ public sealed class DisplayFeed : IDisposable
 
     public static readonly TimeSpan HeartbeatInterval = TimeSpan.FromSeconds(30);
     public static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(15);
+    public static TimeSpan RetryDelay(string? portSetting) => BridgeEndpoint.TryParse(portSetting, out _)
+        ? BridgeEndpoint.RetryInterval
+        : RetryInterval;
     public static readonly TimeSpan ProbeTimeout = TimeSpan.FromMilliseconds(1500);
 
     /// <summary>Lines read while waiting for the pong; the board may print its boot banner or an earlier "ok" first.</summary>
@@ -193,7 +196,7 @@ public sealed class DisplayFeed : IDisposable
             {
                 lock (_gate)
                 {
-                    _nextAttempt = now + RetryInterval;
+                    SetRetryAttempt(now, portSetting);
                 }
 
                 return;
@@ -248,7 +251,7 @@ public sealed class DisplayFeed : IDisposable
             CloseConnection(DisplayFeedState.Searching);
             lock (_gate)
             {
-                _nextAttempt = now + RetryInterval;
+                SetRetryAttempt(now, portSetting);
             }
         }
     }
@@ -302,6 +305,15 @@ public sealed class DisplayFeed : IDisposable
         }
 
         return null;
+    }
+
+    private void SetRetryAttempt(DateTimeOffset now, string portSetting)
+    {
+        lock (_gate)
+        {
+            if (_enabled && string.Equals(_portSetting, portSetting, StringComparison.OrdinalIgnoreCase))
+                _nextAttempt = now + RetryDelay(portSetting);
+        }
     }
 
     private void CloseConnection(DisplayFeedState state)
