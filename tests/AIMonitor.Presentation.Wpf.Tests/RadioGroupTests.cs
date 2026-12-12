@@ -2,6 +2,8 @@ using System.IO;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using AIMonitor.Application.Settings;
 using AIMonitor.Application.Windows;
 using AIMonitor.Presentation.Wpf;
@@ -21,6 +23,20 @@ public sealed class RadioGroupTests
     private static readonly string[] ConnectionRadios = ["EspConnectionComRadio", "EspConnectionBridgeRadio"];
     private static readonly string[] EspViewRadios = ["ViewKeepRadio", "ViewQuotaRadio", "ViewServiceRadio"];
     private static readonly string[] EspStyleRadios = ["StyleKeepRadio", "StyleGaugeRadio", "StyleBarRadio"];
+
+    private static readonly Dictionary<string, string> BindingPaths = new()
+    {
+        ["WidgetPagesByServiceRadio"] = "WidgetPagesByService",
+        ["WidgetPagesByQuotaRadio"] = "WidgetPagesByQuota",
+        ["EspConnectionComRadio"] = "EspDisplayUsesCom",
+        ["EspConnectionBridgeRadio"] = "EspDisplayUsesBridge",
+        ["ViewKeepRadio"] = "IsViewKeep",
+        ["ViewQuotaRadio"] = "IsViewQuota",
+        ["ViewServiceRadio"] = "IsViewService",
+        ["StyleKeepRadio"] = "IsStyleKeep",
+        ["StyleGaugeRadio"] = "IsStyleGauge",
+        ["StyleBarRadio"] = "IsStyleBar",
+    };
 
     // ---- helpers ----
 
@@ -59,6 +75,12 @@ public sealed class RadioGroupTests
         foreach (var radio in radios)
         {
             Assert.True(string.IsNullOrEmpty(radio.GroupName), $"{radio.Name} still has GroupName '{radio.GroupName}'");
+
+            // The IsChecked binding must be there and be able to write back (TwoWay by default for a RadioButton).
+            var binding = BindingOperations.GetBinding(radio, ToggleButton.IsCheckedProperty);
+            Assert.NotNull(binding);
+            Assert.Equal(BindingPaths[radio.Name], binding!.Path.Path);
+            Assert.True(binding.Mode is BindingMode.Default or BindingMode.TwoWay, $"{radio.Name} binding mode is {binding.Mode}");
         }
 
         var parent = radios[0].Parent;
@@ -77,18 +99,45 @@ public sealed class RadioGroupTests
         }
     }
 
-    /// <summary>R5: checks each radio of the group in turn; the others of the group become false, other groups keep their choice.</summary>
+    private static bool ViewModelValue(FrameworkElement window, string radioName)
+    {
+        var vm = window.DataContext;
+        Assert.NotNull(vm);
+        var property = vm!.GetType().GetProperty(BindingPaths[radioName]);
+        Assert.NotNull(property);
+        return (bool)property!.GetValue(vm)!;
+    }
+
+    /// <summary>
+    /// R5: checks each radio of the group in turn, every one through a real false-to-true change (the radio that is
+    /// checked at the start goes last); the others of the group become false, the view model property of the selected
+    /// radio follows, and other groups keep their choice.
+    /// </summary>
     private static void AssertGroupBehaves(FrameworkElement window, string[] group, params string[][] otherGroups)
     {
-        foreach (var name in group)
+        var startChecked = CheckedName(window, group);
+        Assert.NotNull(startChecked);
+        var order = group.Where(n => n != startChecked).Append(startChecked!).ToList();
+
+        foreach (var name in order)
         {
             var before = otherGroups.Select(g => CheckedName(window, g)).ToList();
+            Assert.NotEqual(true, Radio(window, name).IsChecked);
 
             Radio(window, name).IsChecked = true;
 
             foreach (var other in group)
             {
-                Assert.Equal(other == name, Radio(window, other).IsChecked == true);
+                if (other == name)
+                {
+                    Assert.True(Radio(window, other).IsChecked is true, $"{other} should be checked");
+                    Assert.True(ViewModelValue(window, other), $"view model should follow {other}");
+                }
+                else
+                {
+                    Assert.True(Radio(window, other).IsChecked is false, $"{other} should be unchecked");
+                    Assert.False(ViewModelValue(window, other), $"view model should not select {other}");
+                }
             }
 
             for (var i = 0; i < otherGroups.Length; i++)
@@ -121,6 +170,7 @@ public sealed class RadioGroupTests
         WpfTestHost.Run(() =>
         {
             var (session, _) = CreateEspSession(initial);
+            using var sessionScope = session;
             var vm = new EspDisplayViewModel(session);
             var window = new EspDisplayWindow(vm);
             using var offscreen = WpfTestHost.ShowOffscreen(window);
@@ -166,8 +216,11 @@ public sealed class RadioGroupTests
             .ToList();
 
         Assert.NotEmpty(files);
-        var offenders = files.Where(f => Regex.IsMatch(File.ReadAllText(f), @"GroupName\s*=")).ToList();
-        Assert.True(offenders.Count == 0, "GroupName= found in: " + string.Join(", ", offenders));
+        // Any form: attribute, property element (<RadioButton.GroupName>) or style setter (Property="GroupName"); XML comments ignored.
+        var offenders = files
+            .Where(f => Regex.IsMatch(Regex.Replace(File.ReadAllText(f), @"<!--.*?-->", "", RegexOptions.Singleline), @"\bGroupName\b"))
+            .ToList();
+        Assert.True(offenders.Count == 0, "GroupName found in: " + string.Join(", ", offenders));
     }
 
     // ---- S3.2 each group still behaves as one group (R5) ----
@@ -267,6 +320,7 @@ public sealed class RadioGroupTests
         WpfTestHost.Run(() =>
         {
             var (firstSession, _) = CreateEspSession(new AppSettings { EspDisplayView = "service", EspDisplayStyle = "bar" });
+            using var firstScope = firstSession;
             var firstVm = new EspDisplayViewModel(firstSession);
             var first = new EspDisplayWindow(firstVm);
             using (WpfTestHost.ShowOffscreen(first))
@@ -285,6 +339,7 @@ public sealed class RadioGroupTests
             }
 
             var (secondSession, _) = CreateEspSession(new AppSettings { EspDisplayView = "quota", EspDisplayStyle = "gauge" });
+            using var secondScope = secondSession;
             var secondVm = new EspDisplayViewModel(secondSession);
             var second = new EspDisplayWindow(secondVm);
             try
