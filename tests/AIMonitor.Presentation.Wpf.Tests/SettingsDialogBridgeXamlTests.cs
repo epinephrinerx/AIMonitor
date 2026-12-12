@@ -263,14 +263,21 @@ public sealed class SettingsDialogBridgeXamlTests
             using var secondSession = new SettingsSession(new StoreFake(secondSettings), secondSettings);
             var secondVm = new SettingsViewModel(secondSession, new RegistrarFake(), _ => { }, serialPortNames: ["COM3"]);
             var second = new SettingsDialog(secondVm);
-            using (WpfTestHost.ShowOffscreen(second))
+            try
             {
-                Assert.True(Find<RadioButton>(second, "EspConnectionComRadio").IsChecked);
-                Assert.False(Find<RadioButton>(second, "EspConnectionBridgeRadio").IsChecked);
-                Assert.False(secondVm.EspDisplayUsesBridge);
-                Assert.True(secondVm.EspDisplayUsesCom);
-                Assert.True(Find<RadioButton>(first, "EspConnectionBridgeRadio").IsChecked);
-                Assert.False(Find<RadioButton>(first, "EspConnectionComRadio").IsChecked);
+                using (WpfTestHost.ShowOffscreen(second))
+                {
+                    Assert.True(Find<RadioButton>(second, "EspConnectionComRadio").IsChecked);
+                    Assert.False(Find<RadioButton>(second, "EspConnectionBridgeRadio").IsChecked);
+                    Assert.False(secondVm.EspDisplayUsesBridge);
+                    Assert.True(secondVm.EspDisplayUsesCom);
+                    Assert.True(Find<RadioButton>(first, "EspConnectionBridgeRadio").IsChecked);
+                    Assert.False(Find<RadioButton>(first, "EspConnectionComRadio").IsChecked);
+                }
+            }
+            finally
+            {
+                second.Close();
             }
 
             Assert.True(firstVm.EspDisplayUsesBridge);
