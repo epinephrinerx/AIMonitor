@@ -244,6 +244,9 @@ public sealed class SettingsDialogBridgeXamlTests
     public void SecondDialog_InComMode_IsNotAffectedByAClosedDialogInBridgeMode()
     {
         // R11: no GroupName, so a closed (not yet collected) dialog cannot uncheck radios in the next dialog.
+        // The race needs a layout request still pending when dialog 1 closes: dialog 2's Show then runs that layout pass
+        // (and dialog 2's bindings) while its window exists but has no root visual yet, the same moment at which the
+        // closed dialog 1 also has no root, so GroupName treats both as one group.
         WpfTestHost.Run(() =>
         {
             var firstSettings = new AppSettings { EspDisplayEnabled = true, EspDisplayConnection = "bridge" };
@@ -253,6 +256,7 @@ public sealed class SettingsDialogBridgeXamlTests
             using (WpfTestHost.ShowOffscreen(first))
             {
                 Assert.True(firstVm.EspDisplayUsesBridge);
+                first.InvalidateMeasure();
             }
 
             var secondSettings = new AppSettings { EspDisplayEnabled = true, EspDisplayConnection = "com" };
@@ -265,6 +269,8 @@ public sealed class SettingsDialogBridgeXamlTests
                 Assert.False(Find<RadioButton>(second, "EspConnectionBridgeRadio").IsChecked);
                 Assert.False(secondVm.EspDisplayUsesBridge);
                 Assert.True(secondVm.EspDisplayUsesCom);
+                Assert.True(Find<RadioButton>(first, "EspConnectionBridgeRadio").IsChecked);
+                Assert.False(Find<RadioButton>(first, "EspConnectionComRadio").IsChecked);
             }
 
             Assert.True(firstVm.EspDisplayUsesBridge);

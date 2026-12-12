@@ -205,15 +205,27 @@ public sealed class RadioGroupTests
     [Fact]
     public void SecondSettingsDialog_ByService_IsNotAffectedByAClosedDialogByQuota()
     {
+        // The race needs a layout request still pending when dialog 1 closes (see SettingsDialogBridgeXamlTests,
+        // SecondDialog_InComMode_...): dialog 2's Show runs that layout pass and dialog 2's bindings while its window
+        // has no root visual yet, the same moment at which closed dialog 1 has no root, so GroupName joins them.
         WpfTestHost.Run(() =>
         {
             var firstSettings = new AppSettings { WidgetPages = AppSettings.WidgetPagesByQuota };
             using var firstSession = NewSession(firstSettings);
             var firstVm = NewSettingsVm(firstSession);
             var first = new SettingsDialog(firstVm);
+            var firstEvents = new List<string>();
             using (WpfTestHost.ShowOffscreen(first))
             {
                 Assert.True(firstVm.WidgetPagesByQuota);
+                first.InvalidateMeasure();
+            }
+
+            foreach (var name in WidgetPagesRadios)
+            {
+                var radio = Radio(first, name);
+                radio.Checked += (_, _) => firstEvents.Add(name + " checked");
+                radio.Unchecked += (_, _) => firstEvents.Add(name + " unchecked");
             }
 
             var secondSettings = new AppSettings { WidgetPages = AppSettings.WidgetPagesByService };
@@ -231,8 +243,10 @@ public sealed class RadioGroupTests
                     Assert.True(secondVm.WidgetPagesByService);
                     Assert.False(secondVm.WidgetPagesByQuota);
 
-                    // R1: window 1's previously checked radio stays checked.
+                    // R1: window 1's previously checked radio stays checked, and nothing touched window 1's radios.
                     Assert.True(Radio(first, "WidgetPagesByQuotaRadio").IsChecked);
+                    Assert.False(Radio(first, "WidgetPagesByServiceRadio").IsChecked);
+                    Assert.True(firstEvents.Count == 0, "closed dialog's radios changed: " + string.Join(", ", firstEvents));
                 }
             }
             finally
@@ -259,6 +273,15 @@ public sealed class RadioGroupTests
             {
                 Assert.True(firstVm.IsViewService);
                 Assert.True(firstVm.IsStyleBar);
+                first.InvalidateMeasure();
+            }
+
+            var firstEvents = new List<string>();
+            foreach (var name in EspViewRadios.Concat(EspStyleRadios))
+            {
+                var radio = Radio(first, name);
+                radio.Checked += (_, _) => firstEvents.Add(name + " checked");
+                radio.Unchecked += (_, _) => firstEvents.Add(name + " unchecked");
             }
 
             var (secondSession, _) = CreateEspSession(new AppSettings { EspDisplayView = "quota", EspDisplayStyle = "gauge" });
@@ -280,6 +303,7 @@ public sealed class RadioGroupTests
                     // R1: window 1's previously checked radios stay checked.
                     Assert.True(Radio(first, "ViewServiceRadio").IsChecked);
                     Assert.True(Radio(first, "StyleBarRadio").IsChecked);
+                    Assert.True(firstEvents.Count == 0, "closed window's radios changed: " + string.Join(", ", firstEvents));
                 }
             }
             finally
