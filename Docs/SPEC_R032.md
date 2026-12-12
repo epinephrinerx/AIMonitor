@@ -40,3 +40,19 @@ No other change in XAML, view models or code-behind. No new `GroupName` anywhere
 
 ## S4 — not in scope
 Texts, order, look, view-model logic, R-031 radios, other windows.
+
+## Inspector A resolutions (2026-12-12) — override S1–S3 where they differ
+- **R1 (A-01, A-02).** Both regression tests: create window 2, show it offscreen, assert by control name (S1 names),
+  close window 2 in `finally`, `GC.KeepAlive(first)` at the end. Also assert window 1's previously checked radios
+  (`WidgetPagesByQuotaRadio`; `ViewServiceRadio`, `StyleBarRadio`) are still checked after window 2 is shown, and the
+  non-selected radios of window 2 are unchecked.
+- **R2 (A-03).** Checked on 2026-12-12: the eight S1 radios are the only `GroupName` attributes in `src/**/*.xaml`
+  (bin/ and obj/ excluded). After the fix there are none; the S3.1 file check scans `src/**/*.xaml` excluding bin/obj.
+  If another occurrence appears, stop and report to the Coding Owner.
+- **R3 (A-04).** "Parent" means the logical parent (`FrameworkElement.Parent`); "children" means the parent panel's
+  direct `Panel.Children`. Radios of other groups may be in nested panels.
+- **R4 (A-05).** A wrapper `StackPanel`, if needed, takes the attached layout properties (Grid.Row/Column, DockPanel.Dock)
+  and margin the radios' block had and the same orientation; radios keep their own margins, order, styles, names, bindings.
+- **R5 (A-06).** S3.2 drives selection with `radio.IsChecked = true` in a shown offscreen window, for each radio of each
+  group, and asserts the other radios of that group become false while the checked radio of every other group in the same
+  window (ESP32: View vs Style; Settings: Pages vs the R-031 connection radios) stays true.
