@@ -53,11 +53,11 @@
         <Border Style="{StaticResource GroupCard}">
             <StackPanel>
                 <TextBlock Text="View" Style="{StaticResource GroupTitle}" />
-                <RadioButton x:Name="ViewKeepRadio" GroupName="EspView" Content="Keep the board's choice"
+                <RadioButton x:Name="ViewKeepRadio" Content="Keep the board's choice"
                              IsChecked="{Binding IsViewKeep}" Style="{StaticResource Choice}" />
-                <RadioButton x:Name="ViewQuotaRadio" GroupName="EspView" Content="By quota type (Session / Weekly / Other)"
+                <RadioButton x:Name="ViewQuotaRadio" Content="By quota type (Session / Weekly / Other)"
                              IsChecked="{Binding IsViewQuota}" Style="{StaticResource Choice}" />
-                <RadioButton x:Name="ViewServiceRadio" GroupName="EspView" Content="By service (one page per service)"
+                <RadioButton x:Name="ViewServiceRadio" Content="By service (one page per service)"
                              IsChecked="{Binding IsViewService}" Style="{StaticResource Choice}" />
                 <TextBlock x:Name="ViewNote"
                            Text="By service needs ESP32 firmware with view support; older firmware keeps showing quota pages."
@@ -68,11 +68,11 @@
         <Border Style="{StaticResource GroupCard}">
             <StackPanel>
                 <TextBlock Text="Style" Style="{StaticResource GroupTitle}" />
-                <RadioButton x:Name="StyleKeepRadio" GroupName="EspStyle" Content="Keep the board's choice"
+                <RadioButton x:Name="StyleKeepRadio" Content="Keep the board's choice"
                              IsChecked="{Binding IsStyleKeep}" Style="{StaticResource Choice}" />
-                <RadioButton x:Name="StyleGaugeRadio" GroupName="EspStyle" Content="Gauge"
+                <RadioButton x:Name="StyleGaugeRadio" Content="Gauge"
                              IsChecked="{Binding IsStyleGauge}" Style="{StaticResource Choice}" />
-                <RadioButton x:Name="StyleBarRadio" GroupName="EspStyle" Content="Bar"
+                <RadioButton x:Name="StyleBarRadio" Content="Bar"
                              IsChecked="{Binding IsStyleBar}" Style="{StaticResource Choice}" />
                 <TextBlock x:Name="StyleNote" Text="Needs ESP32 firmware with bar support." Style="{StaticResource Hint}" />
             </StackPanel>
