@@ -56,3 +56,13 @@ Texts, order, look, view-model logic, R-031 radios, other windows.
 - **R5 (A-06).** S3.2 drives selection with `radio.IsChecked = true` in a shown offscreen window, for each radio of each
   group, and asserts the other radios of that group become false while the checked radio of every other group in the same
   window (ESP32: View vs Style; Settings: Pages vs the R-031 connection radios) stays true.
+
+## Test findings (2026-12-12) — Coding Owner decision
+- **R6.** Reliable trigger (found by the Test Author with a stack trace): window 1 closes with a layout pass still
+  pending (`InvalidateMeasure()` before close); showing window 2 runs that pass from `HwndTarget.OnResize` while window
+  2's root is not yet set, so both windows' radios have a null root and share the `GroupName` group. The Settings Pages
+  and R-031 connection regression tests now use this sequence and fail 6/6 with `GroupName`, pass 6/6 without.
+- **R7.** The ESP32 window (SizeToContent) attaches its bindings after its root is set, so the trigger was not reproduced
+  in 30+ variants, and its view-model setters ignore `false`. Its regression test stays as a guard only; the ESP radios
+  are covered by the structure tests and the file scan. Removing `GroupName` there is kept for consistency (no behaviour
+  change; S4 holds).
