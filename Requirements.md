@@ -386,6 +386,7 @@ permissions และ error propagation ของ OpenAI/Gemini เทียบ�
 - [ ] เปิด Settings และหน้าต่างจอ ESP32 หลายรอบแล้วค่าที่เลือกไว้ไม่เปลี่ยนเอง (คุณตรวจ)
 
 หมายเหตุ 2026-12-12: รวมเข้า `agent/claude-r030-msix` da4d753 · ทดสอบอัตโนมัติผ่านทั้งหมด (Domain 344 · Application 453 · Infrastructure 1,743 · WPF 1,325) · บั๊กเกิดเมื่อปิดหน้าต่างขณะยังมี layout ค้าง แล้วเปิดหน้าต่างใหม่ (SPEC_R032 R6)
+- 2026-12-13 — ออกในรุ่น 2.2.0 (คำสั่งผู้ใช้: "commit push build release ได้เลยครับ" · เลือก "ปล่อยทั้ง branch" และรุ่น "2.2.0") · release note `Docs/RELEASE_2.2.0.md` · เกณฑ์ข้อที่คุณตรวจยังค้าง
 
 ## R-031 · ส่งข้อมูลไปจอผ่าน CenterMonitor Bridge (TCP)
 
@@ -426,6 +427,7 @@ permissions และ error propagation ของ OpenAI/Gemini เทียบ�
 หมายเหตุ 2026-12-11: ทดสอบอัตโนมัติผ่านทั้งหมด (Domain 344 · Application 453 · Infrastructure 1,743 · WPF 1,316) บน `agent/claude-r030-msix` 9335fea · เมื่อ bridge ถูกปิด แอปรู้ภายในราว 1 s (SPEC_R031 R13) แล้วลองใหม่หลัง 3 s รวมราว 4 s
 
 ## R-030 · ออก AIMonitor ใน Microsoft Store แบบ MSIX
+- 2026-12-13 — ออกในรุ่น 2.2.0 (คำสั่งผู้ใช้: "commit push build release ได้เลยครับ" · เลือก "ปล่อยทั้ง branch" และรุ่น "2.2.0") · release note `Docs/RELEASE_2.2.0.md` · เกณฑ์ข้อที่คุณตรวจกับ bridge จริงยังค้าง
 
 | | |
 |---|---|
@@ -461,6 +463,7 @@ permissions และ error propagation ของ OpenAI/Gemini เทียบ�
 - [ ] Partner Center ตรวจผ่าน certification (คุณตรวจ)
 
 - 2026-12-04 — คุณรับรอง R-030 และเลือกให้ข้อมูลตัว Store กับตัว Inno "แยกกัน (แนะนำ)"
+- 2026-12-13 — โค้ดออกไปพร้อมรุ่น 2.2.0 (คำสั่งผู้ใช้: "commit push build release ได้เลยครับ" · เลือก "ปล่อยทั้ง branch" และรุ่น "2.2.0") ทั้งที่ Inspector ขั้น B และ Integrator ยังไม่ทำ · ตัว Store ยังไม่ได้ส่ง · release note `Docs/RELEASE_2.2.0.md`
 
 ## R-029 · หน้าจอเลือกมุมมองและรูปแบบสำหรับจอ ESP32
 
